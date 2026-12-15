@@ -1,0 +1,5 @@
+<Project>
+  <!-- Per-machine settings (git-ignored). See Directory.Build.local.props.example. -->
+  <Import Project="$(MSBuildThisFileDirectory)Directory.Build.local.props"
+          Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.local.props')" />
+</Project>

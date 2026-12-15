@@ -1,0 +1,11 @@
+# build output
+bin/
+obj/
+*.user
+.vs/
+# per-machine paths (copy Directory.Build.local.props.example)
+Directory.Build.local.props
+# never commit SigmaStudio binaries (ADI copyright)
+ref/
+*.dll
+*.exe

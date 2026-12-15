@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SigLink: SigmaStudio channel plugin (USB-CDC → ESP32-C3 → I2C → ADAU1701).
+    Spec: docs/01-sigmastudio-plugin.md.
+
+    SigmaStudio is a .NET Framework x86 app, so: net472 + x86.
+    SigmaStudio DLLs are referenced from the install folder ($(SigmaStudioDir)) and
+    NOT copied (Private=false) nor committed. Set SigmaStudioDir in
+    plugin/Directory.Build.local.props (see the .example next to it).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <OutputType>Library</OutputType>
+    <RootNamespace>SigLink</RootNamespace>
+    <AssemblyName>SigLink</AssemblyName>
+    <Platforms>x86</Platforms>
+    <PlatformTarget>x86</PlatformTarget>
+    <LangVersion>7.3</LangVersion>
+    <Deterministic>true</Deterministic>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Version>0.1.0</Version>
+    <Product>SigLink</Product>
+    <Description>SigmaStudio channel plugin for the SigLink ESP32-C3 USB bridge</Description>
+    <SigmaStudioDir Condition="'$(SigmaStudioDir)' == ''">C:\Program Files\Analog Devices\SigmaStudio 4.7</SigmaStudioDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Lets the project build without a .NET Framework targeting pack installed (also on Linux). -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+  <!-- SigmaStudio API (docs/01 §2, §2.1) -->
+  <ItemGroup>
+    <Reference Include="BaseLib">
+      <HintPath>$(SigmaStudioDir)\BaseLib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="FixIntLib">
+      <HintPath>$(SigmaStudioDir)\FixIntLib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="DataLib">
+      <HintPath>$(SigmaStudioDir)\DataLib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Northwoods.Go">
+      <HintPath>$(SigmaStudioDir)\Northwoods.Go.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="CheckSigmaStudioDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(SigmaStudioDir)\BaseLib.dll')"
+           Text="BaseLib.dll not found in SigmaStudioDir='$(SigmaStudioDir)'. Copy plugin/Directory.Build.local.props.example to plugin/Directory.Build.local.props and set SigmaStudioDir to your SigmaStudio install folder." />
+  </Target>
+</Project>

@@ -1,0 +1,6 @@
+<!-- Copy to Directory.Build.local.props (same folder, git-ignored) and set your SigmaStudio install folder. -->
+<Project>
+  <PropertyGroup>
+    <SigmaStudioDir>D:\Dev\SigmaStudio</SigmaStudioDir>
+  </PropertyGroup>
+</Project>
