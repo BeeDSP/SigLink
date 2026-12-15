@@ -62,6 +62,22 @@ Buttons on the block:
 
 Log: `%LOCALAPPDATA%\SigLink\log.txt`. The first call of each kind dumps the full Package list (used to answer Q2–Q7).
 
+## Release package (for users)
+
+`pwsh release/build-release.ps1` → `dist/SigLink-<version>.zip` (≈ 10 MB):
+
+| In the zip | |
+|---|---|
+| `install.bat` | (1) installs/replaces the plugin: copies `SigLink.dll` to `%LOCALAPPDATA%\SigLink\plugin`, removes the downloaded-file mark (.NET won't load a marked DLL), registers it in `addins.xml` (replaces any existing `SigLink.dll` entry, backup `addins.xml.siglink-backup`); (2) finds the C3 by VID/PID, flashes the firmware with the bundled `esptool.exe`, waits for it, checks HELLO + ADAU1701 (0x34) + EEPROM (0x50). Options: `-PluginOnly`, `-FirmwareOnly`, `-Port COMx`, `-Force` |
+| `uninstall.bat` | removes the plugin registration and DLL (firmware untouched) |
+| `plugin/`, `firmware/` | `SigLink.dll` (Release x86), merged firmware image for offset 0x0 |
+| `tools/esptool/` | Espressif's standalone esptool (pinned version + SHA-256 in the build script, GPLv2 license and source link included): **no Python or ESP-IDF needed** |
+| `manifest.json`, `SHA256SUMS.txt` | versions; payload check done by the setup |
+
+User prerequisites: SigmaStudio 4.7 installed and started once; the C3 plugged in and wired. The setup runs on the Windows PowerShell 5.1 that ships with Windows.
+
+Note for development: `install.bat` and `plugin/install.ps1` both own the `SigLink.dll` entry; run `pwsh plugin/install.ps1` to point SigmaStudio back at your build folder.
+
 ## Bench tool
 
 ```powershell

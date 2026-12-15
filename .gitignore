@@ -17,3 +17,7 @@ fw/managed_components/
 
 # EEPROM dumps (board content, not source)
 eeprom-backups/
+
+# release build output / download cache
+dist/
+release/.cache/
