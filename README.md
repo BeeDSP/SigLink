@@ -49,7 +49,7 @@ Logs go to UART0 (GPIO21 TX, 115200). The USB port carries only L2 frames.
 4. Register in SigmaStudio (close SigmaStudio first): `pwsh plugin/install.ps1`.
    This adds `<addin name="SigLink.dll" path="…\plugin\SigLink\bin\x86\Debug" Enabled="True" />` to
    `%APPDATA%\Analog Devices\SigmaStudio 4.7\addins.xml`. `-Uninstall` removes it.
-5. In SigmaStudio → Hardware Configuration: drag **SigLink** from the toolbox (Channel), wire it to the ADAU1701 IC block. The block shows `SigLink fw 1.3 (COMx)` in green when the bridge is found.
+5. In SigmaStudio → Hardware Configuration: drag **SigLink (ESP32-C3 USB)** from Tree ToolBox › Communication Channels, wire it to the ADAU1701 IC block. The block shows `SigLink fw 1.3 (COMx)` in green when the bridge is found.
 
 Buttons on the block:
 
@@ -69,6 +69,7 @@ Log: `%LOCALAPPDATA%\SigLink\log.txt`. The first call of each kind dumps the ful
 | In the zip | |
 |---|---|
 | `install.bat` | (1) installs/replaces the plugin: copies `SigLink.dll` to `%LOCALAPPDATA%\SigLink\plugin`, removes the downloaded-file mark (.NET won't load a marked DLL), registers it in `addins.xml` (replaces any existing `SigLink.dll` entry, backup `addins.xml.siglink-backup`); (2) finds the C3 by VID/PID, flashes the firmware with the bundled `esptool.exe`, waits for it, checks HELLO + ADAU1701 (0x34) + EEPROM (0x50). Options: `-PluginOnly`, `-FirmwareOnly`, `-Port COMx`, `-Force` |
+| `index.html`, `guide/` | step-by-step user guide (Vietnamese, images in `guide/`): C3 board, SigmaStudio install, wiring, install.bat, first project, Backup, Write Program |
 | `uninstall.bat` | removes the plugin registration and DLL (firmware untouched) |
 | `plugin/`, `firmware/` | `SigLink.dll` (Release x86), merged firmware image for offset 0x0 |
 | `tools/esptool/` | Espressif's standalone esptool (pinned version + SHA-256 in the build script, GPLv2 license and source link included): **no Python or ESP-IDF needed** |

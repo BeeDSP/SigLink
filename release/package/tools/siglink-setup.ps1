@@ -18,6 +18,25 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
+
+# Wrong-folder guards: run from inside the zip (Explorer extracts only the clicked file to a
+# temp folder), or the source-repo template (release\package) instead of a built package.
+if (-not (Test-Path (Join-Path $Root 'manifest.json'))) {
+    Write-Host ''
+    if ($Root -match '\\Temp\d*_[^\\]*\.zip') {
+        Write-Host 'FAILED: install.bat was started from inside the zip.' -ForegroundColor Red
+        Write-Host '   Right-click the zip > "Extract All...", open the extracted SigLink-x.y.z folder,'
+        Write-Host '   then double-click install.bat there.'
+    } elseif (Test-Path (Join-Path (Split-Path -Parent $Root) 'build-release.ps1')) {
+        Write-Host 'FAILED: this is the package TEMPLATE in the source repo (release\package), not a release.' -ForegroundColor Red
+        Write-Host '   Build it:  pwsh release\build-release.ps1'
+        Write-Host '   then run:  dist\SigLink-<version>\install.bat  (or extract dist\SigLink-<version>.zip)'
+    } else {
+        Write-Host "FAILED: incomplete SigLink package (manifest.json missing in $Root)." -ForegroundColor Red
+        Write-Host '   Extract the whole zip again and run install.bat from the extracted folder.'
+    }
+    exit 1
+}
 $Manifest = Get-Content -Raw (Join-Path $Root 'manifest.json') | ConvertFrom-Json
 $AddinsDir = Join-Path $env:APPDATA "Analog Devices\SigmaStudio $SigmaStudioVersion"
 $AddinsXml = Join-Path $AddinsDir 'addins.xml'
@@ -324,8 +343,9 @@ try {
         if (-not $FirmwareOnly) { Install-Plugin }
         if (-not $PluginOnly) { Install-Firmware }
         Write-Host ''
-        Say 'Done. Start SigmaStudio, add the SigLink block (Hardware Configuration > Toolbox > Channel)' 'White'
-        Say 'and wire it to the ADAU1701 IC block.' 'White'
+        Say 'Done. Next: open index.html in this folder (step 6 onwards).' 'White'
+        Say 'In SigmaStudio: Hardware Configuration > Tree ToolBox > Communication Channels >' 'White'
+        Say '"SigLink (ESP32-C3 USB)", then wire it to the ADAU1701 block.' 'White'
     }
     exit 0
 } catch {

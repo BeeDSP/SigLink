@@ -4,6 +4,7 @@ SigLink {RELEASE} - ESP32-C3 USB bridge for ADI SigmaStudio + ADAU1701
 Contents
   install.bat      1) installs / replaces the SigmaStudio plugin
                    2) flashes the SigLink firmware into the ESP32-C3 and checks the wiring
+  index.html       step-by-step guide (open it in a browser): board, wiring, first project
   uninstall.bat    removes the plugin from SigmaStudio (the C3 firmware is left as is)
   plugin\          SigLink.dll {PLUGIN_VERSION}
   firmware\        {FIRMWARE_FILE} (firmware {FIRMWARE_VERSION})
@@ -14,7 +15,7 @@ Before you start
   - The ESP32-C3 is plugged into this PC (USB data cable) and wired to the ADAU1701 board.
   - No Python, ESP-IDF or driver install is needed.
 
-Install
+Install  (full illustrated steps: index.html)
   1. Extract the whole zip to a folder (do not run it from inside the zip).
   2. Close SigmaStudio.
   3. Double-click install.bat and follow the messages.

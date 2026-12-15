@@ -2,7 +2,7 @@
 #   - plugin\SigLink.dll       (Release|x86, needs plugin/Directory.Build.local.props -> SigmaStudioDir)
 #   - firmware\*.bin           (ESP-IDF build, bootloader + partition table + app merged at 0x0)
 #   - tools\esptool\esptool.exe (Espressif standalone build, pinned + SHA-256 checked; no Python for users)
-#   - install.bat / uninstall.bat / tools\siglink-setup.ps1 / README.txt / manifest.json / SHA256SUMS.txt
+#   - install.bat / uninstall.bat / tools\siglink-setup.ps1 / README.txt / index.html + guide\ / manifest.json / SHA256SUMS.txt
 #
 #   pwsh release/build-release.ps1
 #   pwsh release/build-release.ps1 -IdfPath D:\ESP-IDF\esp-idf -IdfToolsPath D:\ESP-IDF\tools
@@ -107,12 +107,19 @@ Binary: $EsptoolUrl
     built              = (Get-Date).ToString('yyyy-MM-dd HH:mm')
 } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText("$Stage\manifest.json", $_, $Ascii) }
 
-$readme = Get-Content -Raw "$Stage\README.txt"
-$readme = $readme.Replace('{RELEASE}', $Release).Replace('{PLUGIN_VERSION}', $PluginVersion).
-    Replace('{FIRMWARE_VERSION}', $FirmwareVersion).Replace('{FIRMWARE_FILE}', $FirmwareFile).
-    Replace('{ESPTOOL_VERSION}', $EsptoolVersion).Replace('{SIGMASTUDIO_VERSION}', $SigmaStudioVersion)
+function Fill([string]$text) {
+    $text.Replace('{RELEASE}', $Release).Replace('{PLUGIN_VERSION}', $PluginVersion).
+        Replace('{FIRMWARE_VERSION}', $FirmwareVersion).Replace('{FIRMWARE_FILE}', $FirmwareFile).
+        Replace('{ESPTOOL_VERSION}', $EsptoolVersion).Replace('{SIGMASTUDIO_VERSION}', $SigmaStudioVersion)
+}
 # Windows line endings for Notepad users
+$readme = Fill ([IO.File]::ReadAllText("$Stage\README.txt"))
 [IO.File]::WriteAllText("$Stage\README.txt", ($readme -replace "`r?`n", "`r`n"), $Ascii)
+# User guide (Vietnamese text: UTF-8 without BOM, the page declares charset=utf-8)
+$guide = "$Stage\index.html"
+$html = Fill ([IO.File]::ReadAllText($guide, [Text.Encoding]::UTF8))
+if ($html -match '\{[A-Z_]+\}') { throw "guide: unfilled placeholder $($Matches[0])" }
+[IO.File]::WriteAllText($guide, $html, (New-Object Text.UTF8Encoding $false))
 
 $sums = Get-ChildItem -Recurse -File $Stage |
     Where-Object { $_.Name -ne 'SHA256SUMS.txt' } |
