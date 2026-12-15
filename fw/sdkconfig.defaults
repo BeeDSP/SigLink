@@ -1,0 +1,18 @@
+CONFIG_IDF_TARGET="esp32c3"
+
+# docs/02 §8: no console/log on USB-Serial-JTAG (it carries the binary link).
+# Console + logs go to UART0 (GPIO21 TX / GPIO20 RX).
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_UART_NUM=0
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# Bridge runs ~5 ms I2C bursts; keep the task WDT but don't let idle starve it.
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=5
+CONFIG_FREERTOS_HZ=1000
+
+# The ROM printf also writes to USB-Serial-JTAG (channel 2) and IDF only detaches it when the
+# console itself is USJ/none. So: silent bootloader, early app logs at WARN; app_main detaches
+# ROM channel 2 and restores INFO (UART only).
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+CONFIG_LOG_MAXIMUM_LEVEL_INFO=y

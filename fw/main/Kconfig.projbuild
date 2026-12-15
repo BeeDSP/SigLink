@@ -1,0 +1,55 @@
+menu "SigLink bridge"
+
+    config SIGLINK_I2C_SDA_GPIO
+        int "I2C SDA GPIO"
+        range 0 21
+        default 5
+        help
+            Do not use GPIO18/19 (USB D-/D+). Avoid strapping pins GPIO2/8/9.
+
+    config SIGLINK_I2C_SCL_GPIO
+        int "I2C SCL GPIO"
+        range 0 21
+        default 6
+
+    config SIGLINK_I2C_FREQ_HZ
+        int "I2C clock (Hz)"
+        range 10000 400000
+        default 400000
+
+    config SIGLINK_I2C_INTERNAL_PULLUP
+        bool "Also enable the C3 internal pull-ups (external 2.2-4.7k still required)"
+        default y
+
+    config SIGLINK_ADAU_RESET_GPIO
+        int "GPIO wired to ADAU1701 /RESET (-1 = not wired)"
+        range -1 21
+        default 8
+        help
+            Driven high (DSP running) at boot. L2 CMD 0x03 DSP_RESET pulses it low.
+            GPIO2/8/9 are strapping pins: the board must not pull /RESET low while
+            the C3 boots (the usual pull-up on /RESET is fine; GPIO8 must be high
+            at boot). Many C3 boards also put an LED on GPIO8.
+
+    config SIGLINK_EEPROM_WP_GPIO
+        int "GPIO wired to the self-boot EEPROM WP pin (-1 = not wired)"
+        range -1 21
+        default 7
+        help
+            Open-drain: released (board pull-up = write-protected) by default,
+            pulled low (writable) only via L2 CMD 0x04 EEPROM_WP. Re-protected
+            automatically after SIGLINK_EEPROM_WP_AUTO_MS without any request.
+
+    config SIGLINK_EEPROM_WP_AUTO_MS
+        int "Re-protect the EEPROM after this many ms without a request"
+        range 100 60000
+        default 2000
+
+    config SIGLINK_ADAU_RESET_ON_BOOT
+        bool "Pulse ADAU1701 /RESET when the C3 boots"
+        default n
+        help
+            Off by default so plugging the bridge into a running system does
+            not interrupt the audio.
+
+endmenu

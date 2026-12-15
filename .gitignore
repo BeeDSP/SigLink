@@ -9,3 +9,11 @@ Directory.Build.local.props
 ref/
 *.dll
 *.exe
+# ESP-IDF firmware build (sdkconfig is regenerated from sdkconfig.defaults + Kconfig defaults)
+fw/build/
+fw/sdkconfig
+fw/sdkconfig.old
+fw/managed_components/
+
+# EEPROM dumps (board content, not source)
+eeprom-backups/

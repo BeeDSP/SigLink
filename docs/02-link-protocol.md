@@ -53,6 +53,8 @@ offset  size   field
 | `0x00` | HELLO | (empty) | `magic[4]="SGLK"`, `proto u8`, `fw_ver u16`, `max_payload u16` |
 | `0x01` | WRITE | `dev u8`, `addr u16`, `data[N]` (N ≥ 1) | (empty) |
 | `0x02` | READ | `dev u8`, `addr u16`, `n u16` (1 ≤ n ≤ MAX_PAYLOAD−1) | `data[n]` (only when STATUS = OK) |
+| `0x03` | DSP_RESET (extension, §9) | (ignored) | (empty). Pulses the DSP /RESET GPIO low 10 ms. `ERR_UNKNOWN_CMD` when the firmware has no reset GPIO. Only sent when HELLO caps bit0 is set. |
+| `0x04` | EEPROM_WP (extension, §9) | `wp u8`: 1 = protect, 0 = writable | `level u8` = WP pin level read back. `ERR_BAD_LEN` if LEN ≠ 1 or wp > 1; `ERR_UNKNOWN_CMD` without a WP GPIO. Only sent when HELLO caps bit1 is set. The firmware **re-protects by itself** after 2 s (`SIGLINK_EEPROM_WP_AUTO_MS`) without any request. |
 
 `dev` = the 7-bit I2C address (ADAU1701: `0x34`–`0x37`, default `0x34`). The firmware does not validate `dev` against a list; it simply uses it.
 
@@ -62,6 +64,7 @@ offset  size   field
 - `proto` = **1** for this doc. If the plugin sees `proto != 1`, it treats the device as incompatible: show "Incompatible firmware (proto N)" and do not connect.
 - `fw_ver` = the firmware version (`major << 8 | minor`), only for display/logging.
 - `max_payload` = 8192 in v1. The plugin uses `min(its own value, max_payload)`.
+- fw ≥ 1.1 appends `caps u16`: bit0 = `DSP_RESET` available, bit1 (fw ≥ 1.2) = `EEPROM_WP` available. Older plugins ignore it; a missing field means caps = 0.
 - HELLO does not touch I2C and must always return `STATUS = OK`.
 
 ### 4.2 WRITE (`0x01`)
@@ -129,8 +132,10 @@ Retrying a NACK once is worth it: it covers the brief window after an ADAU reset
    - Send HELLO and wait ≤ 300 ms.
    - Correct `magic` + `proto == 1` → **connected**: keep the port, fire `ConnectionChanged(true, "SigLink fw X.Y (COMx)")`.
    - Otherwise close the port and try the next one.
-3. While connected: no polling needed. The connection is considered lost when an I/O exception occurs or HELLO fails after a timeout (§6).
-4. v1 uses the **first** device found (one bridge per channel).
+3. While connected and idle: every **0.5 s** check that the COM port still exists (`SerialPort.GetPortNames()`, a registry read), every **2 s** a quiet HELLO (no I2C traffic; 2 misses = lost). An unplugged USB CDC port often doesn't raise an error until the next I/O, so without this the block stays \"connected\" until SigmaStudio's next write fails. The connection is also lost on any I/O exception or when HELLO fails after an op timeout (§6). Measured: unplug → disconnected in < 0.5 s; replug → connected ≈ 1–2 s after the C3 enumerates. `BaseChannel.UsbDeviceNotification` (if SigmaStudio calls it) triggers an immediate check / rescan without back-off.
+4. v1 uses the **first** device found (one bridge per SigmaStudio process, shared by all channel blocks).
+5. Implementation detail: a port that fails the probe (busy, no HELLO) is retried with exponential back-off (1, 2, 4 … 30 s) instead of every second, so the plugin does not keep grabbing a port that `idf.py flash/monitor` wants. A port that disappears and comes back is probed immediately.
+6. Host parser: while a frame is incomplete it also looks for a later SOF that starts a complete CRC-valid frame, so a stray `0xA5` with a plausible LEN cannot stall a real response until the timeout.
 
 ## 8. Requirements for the C3 firmware related to USB
 
@@ -138,7 +143,8 @@ Retrying a NACK once is worth it: it covers the brief window after an ADAU reset
 - The C3's ROM may still print a boot message onto USB on reset. SOF/CRC hunting (§6) absorbs that junk, but the plugin should `DiscardInBuffer()` before HELLO.
 - RX buffer ≥ `MAX_PAYLOAD + 7` + margin (≥ 9 KB). TX buffer sized for the largest response (READ of 8191 B).
 - When the PC has not opened the port, writes to USB must not block forever: use a TX timeout of **10 ms**, then drop the frame.
-- **(Q8)** Opening with DTR = RTS = false must be checked in the first firmware test (L2 §1): the C3 must still send data and must not reset.
+- **(Q8, answered)** Opening with DTR = RTS = false works: the C3 sends normally and does not reset.
+- **ESP-IDF gotcha:** with the console on UART0, IDF never detaches the ROM's printf channel 2 (= USB-Serial-JTAG), so the 2nd-stage bootloader and early app logs still leak onto USB. The firmware sets `CONFIG_BOOTLOADER_LOG_LEVEL_NONE`, early log level WARN, and `app_main` calls `esp_rom_install_channel_putc(2, NULL)` before restoring INFO (UART only).
 
 - **Length check per CMD** (after a valid CRC):
   - HELLO: any LEN, the payload is ignored.
@@ -176,7 +182,19 @@ Recommended tests for both sides:
 - A frame stopping partway, which must be dropped after 50 ms.
 - 2 frames back to back in the same buffer.
 
-## 11. Performance estimate (on paper, not measured)
+## 11. Performance
+
+Measured 2026-12-15 (fw 1.1, ESP32-C3, I2C 400 kHz, plugin transport via `SigLinkCli bench`):
+
+| Operation | Measured |
+|---|---|
+| Small READ round trip (2 B) | **0.44 ms** |
+| READ Program RAM 5120 B | 129 ms |
+| READ Param RAM 4096 B | 103 ms |
+| WRITE Program RAM 5120 B | 132–135 ms |
+| Safeload 1 param (4 RTs) | 6 ms |
+
+Original estimate (on paper):
 
 | Operation | RTs | Estimated time |
 |---|---|---|

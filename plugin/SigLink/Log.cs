@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
-using Analog.BaseLib.Channel;
+using Analog.BaseLib.IC;
 
 namespace SigLink
 {
@@ -17,6 +17,9 @@ namespace SigLink
         /// <summary>When true, dump every call, not only the first of each kind.</summary>
         public static bool Verbose = false;
 
+        /// <summary>false = Debug output only (unit tests must not write into the user's log).</summary>
+        public static bool ToFile = true;
+
         private static readonly object Lock = new object();
         private static readonly HashSet<string> Seen = new HashSet<string>();
         private static readonly string FilePath = Path.Combine(
@@ -26,6 +29,7 @@ namespace SigLink
         {
             var line = DateTime.Now.ToString("HH:mm:ss.fff") + " " + msg;
             Debug.WriteLine("[SigLink] " + line);
+            if (!ToFile) return;
             lock (Lock)
             {
                 try
@@ -35,6 +39,14 @@ namespace SigLink
                 }
                 catch { /* logging must never break SigmaStudio */ }
             }
+        }
+
+        /// <summary>Log msg only the first time key is seen.</summary>
+        public static void Once(string key, string msg)
+        {
+            bool first;
+            lock (Lock) first = Seen.Add("once|" + key);
+            if (first) Info(msg);
         }
 
         public static void FirstSeen(string method, params Package[] packs)
@@ -61,8 +73,9 @@ namespace SigLink
             var hex = new StringBuilder();
             for (int i = 0; i < Math.Min(n, 16); i++) hex.Append(v[i].ToString("X2")).Append(' ');
             if (n > 16) hex.Append("...");
-            return string.Format("{0} name='{1}' addr=0x{2:X4} len={3} read={4} mode={5} data={6}",
-                p.GetType().Name, p.parameterName, p.address, n, p.read, p.mode, hex.ToString().TrimEnd());
+            return string.Format("{0} name='{1}' addr=0x{2:X4} len={3} read={4} mode={5} rw={6} dev={7} sender={8} data={9}",
+                p.GetType().Name, p.parameterName, p.address, n, p.read, p.mode, p.readwrite, p.deviceAddress,
+                p.sender?.GetType().Name, hex.ToString().TrimEnd());
         }
     }
 }

@@ -3,28 +3,77 @@
 A USBi replacement for **ADI SigmaStudio** + **ADAU1701**:
 a SigmaStudio channel plugin (C#) ↔ USB-CDC ↔ **ESP32-C3** ↔ I2C ↔ ADAU1701.
 
-Status: **protocol design v0.1 + plugin template** (the plugin does not talk to the device yet; there is no C3 firmware yet).
+Status: **v0.3**. Works with SigmaStudio 4.7: Link-Compile-Download, sliders, safeload and
+Readback verified on hardware. Self-boot EEPROM: Backup / Restore verified; Write Program's image
+format verified byte-for-byte against SigmaStudio's own export, the on-board self-boot run is
+still to be confirmed.
 
 | Path | Contents |
 |---|---|
-| `docs/` | Protocol specs (standalone). Start with [docs/README.md](docs/README.md) |
-| `plugin/SigLink/` | Channel plugin template (.NET Framework 4.7.2, x86) |
-| `fw/` | (not yet) ESP32-C3 firmware |
+| `docs/` | Protocol specs. Start with [docs/README.md](docs/README.md) |
+| `plugin/SigLink/` | Channel plugin (.NET Framework 4.7.2, x86) |
+| `plugin/SigLink.Tests/` | Unit tests: L2 test vectors, parser, ADAU1701 mapping |
+| `plugin/SigLinkCli/` | Bench/debug tool using the plugin's transport (no SigmaStudio needed) |
+| `fw/` | ESP32-C3 bridge firmware (ESP-IDF v5.5) |
 
-## Build the plugin
+## Wiring (reference board)
 
-1. Copy `plugin/Directory.Build.local.props.example` → `plugin/Directory.Build.local.props` and set `SigmaStudioDir` to the SigmaStudio install folder (it must contain `BaseLib.dll`, `FixIntLib.dll`, `DataLib.dll`, `Northwoods.Go.dll`).
-2. Open `SigLink.sln` in Visual Studio 2019/2022 → build `Debug|x86` (or `dotnet build plugin/SigLink -c Debug`).
-3. Output: `plugin/SigLink/bin/x86/Debug/SigLink.dll`.
+| ESP32-C3 | ADAU1701 board |
+|---|---|
+| GPIO5 | SDA |
+| GPIO6 | SCL |
+| GPIO8 | /RESET (optional; strapping pin, must be high at C3 boot: the board's /RESET pull-up does that) |
+| GPIO7 | EEPROM WP (optional, open-drain) |
+| GND | GND |
+| USB (native) | PC |
+
+Change pins with `idf.py menuconfig` → *SigLink bridge*. External pull-ups on SDA/SCL are required.
+
+## Firmware
+
+```powershell
+. D:\ESP-IDF\esp-idf\export.ps1
+cd fw
+idf.py set-target esp32c3     # first time only
+idf.py build
+idf.py -p COM3 flash          # close SigmaStudio first: the plugin holds the COM port
+```
+
+Logs go to UART0 (GPIO21 TX, 115200). The USB port carries only L2 frames.
+
+## Plugin
+
+1. Copy `plugin/Directory.Build.local.props.example` → `plugin/Directory.Build.local.props` and set `SigmaStudioDir` to the SigmaStudio install folder (it must contain `BaseLib.dll`, `DataLib.dll`, `FixIntLib.dll`, `Northwoods.Go.dll`).
+2. Build `Debug|x86`: `dotnet build SigLink.sln -p:Platform=x86` (or Visual Studio).
+3. Tests: `dotnet test plugin/SigLink.Tests -p:Platform=x86`.
+4. Register in SigmaStudio (close SigmaStudio first): `pwsh plugin/install.ps1`.
+   This adds `<addin name="SigLink.dll" path="…\plugin\SigLink\bin\x86\Debug" Enabled="True" />` to
+   `%APPDATA%\Analog Devices\SigmaStudio 4.7\addins.xml`. `-Uninstall` removes it.
+5. In SigmaStudio → Hardware Configuration: drag **SigLink** from the toolbox (Channel), wire it to the ADAU1701 IC block. The block shows `SigLink fw 1.3 (COMx)` in green when the bridge is found.
+
+Buttons on the block:
+
+| Button | Does |
+|---|---|
+| Reset DSP | Pulses the ADAU1701 /RESET (it restarts / self-boots) |
+| Write Program | Builds the self-boot image from the last Link-Compile-Download **with the current parameter values** (slider/safeload changes included), writes it to the EEPROM (0x50) with WP handling, verifies it, then offers a reset and checks that the DSP really booted it |
+| Backup | Reads the whole EEPROM (size auto-detected) into a `.bin` |
+| Restore | Writes a `.bin` (or SigmaStudio's `E2Prom.bin` / `E2Prom.Hex` export) to the EEPROM, only the 32-byte pages that differ, then verifies |
+
+Log: `%LOCALAPPDATA%\SigLink\log.txt`. The first call of each kind dumps the full Package list (used to answer Q2–Q7).
+
+## Bench tool
+
+```powershell
+plugin\SigLinkCli\bin\x86\Debug\SigLinkCli.exe info | scan | bench | reset
+plugin\SigLinkCli\bin\x86\Debug\SigLinkCli.exe read 0x081C 2
+plugin\SigLinkCli\bin\x86\Debug\SigLinkCli.exe safeload 0x0010 00 80 00 00
+plugin\SigLinkCli\bin\x86\Debug\SigLinkCli.exe --dev 0x50 read 0 64   # EEPROM, raw bytes
+plugin\SigLinkCli\bin\x86\Debug\SigLinkCli.exe wp off | wp on          # EEPROM write protect (fw >= 1.2)
+plugin\SigLinkCli\bin\x86\Debug\SigLinkCli.exe ewrite 0x0FF0 AA BB      # WP off -> write -> ACK poll -> WP on
+plugin\SigLinkCli\bin\x86\Debug\SigLinkCli.exe backup my.bin            # / restore my.bin
+```
+
+Only one program can own the COM port: close SigmaStudio (or remove the SigLink block) before using the CLI or `idf.py`.
 
 SigmaStudio DLLs are **never** committed (ADI copyright). `.gitignore` blocks `*.dll`/`*.exe`.
-
-## Installing into SigmaStudio
-
-TODO (open question Q1 in docs/README.md).
-
-## Template state
-
-- Channel: complete per docs/01 §4 (no Windows version check, runs on any Windows that has .NET 4.7.2).
-- Driver: **probe mode**. No bridge yet, so it only logs each Package SigmaStudio sends to `%LOCALAPPDATA%\SigLink\log.txt` and reports writes as successful. Use it to answer Q2/Q5/Q6 before the C3 exists. The Package → L2 mapping is a TODO (docs/01 §6).
-- Transport: `NullLinkTransport` (never connected). TODO: `SerialLinkTransport` (docs/02).

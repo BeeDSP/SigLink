@@ -32,6 +32,17 @@
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Management" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- [ToolboxBitmap(typeof(SigLinkChannel), "SigLink_16.ico")] looks up "<namespace>.<file>" -->
+    <EmbeddedResource Include="SigLink_16.ico" LogicalName="SigLink.SigLink_16.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SigLink.Tests" />
+    <InternalsVisibleTo Include="SigLinkCli" />
   </ItemGroup>
 
   <!-- SigmaStudio API (docs/01 §2, §2.1) -->

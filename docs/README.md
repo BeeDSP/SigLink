@@ -1,6 +1,6 @@
 # SigLink: a USBi replacement for SigmaStudio (ADAU1701) over an ESP32-C3
 
-> **Status:** protocol design, draft **v0.1** (2026-12-15). No code yet.
+> **Status:** v0.2 (2026-12-15). Plugin + C3 firmware implemented and tested on hardware at the L2/L3 level (CLI bench). SigmaStudio end-to-end (Q2–Q7) still to be run.
 > This doc set is **standalone**. It does not depend on any other repo or file.
 
 ## 1. Goal
@@ -70,10 +70,15 @@ Expected result: **Link-Compile-Download**, live tuning (sliders, safeload) and 
 | D8 | The plugin **preserves the order** of the Packages from SigmaStudio | The old BLE plugin let pending safeloads be overtaken by normal writes. Fixed here. |
 | D9 | Implement only `Read(Package)`, `Write(Package)`, `Write(Package[])`, `ReadWrite(Package[])`. `Read(Package[])` and the other overloads: log + "not supported". | The earlier plugin found SigmaStudio never calls the other overloads. `ReadWrite` is needed for Readback (write the capture address, then read). |
 | D10 | No OS version check in the plugin | Serial I/O + .NET 4.7.2 work on every supported Windows. Win10 was only needed for BLE/WebView2. Whether a specific API is missing on an older version: check later. |
+| D11 | One transport per SigmaStudio process, shared (ref-counted) by every channel instance | SigmaStudio may create extra channel objects (toolbox, copy/paste, reload). Separate transports would fight over the single COM port. v1 = one bridge anyway. |
+| D14 | Several open projects (one SigmaStudio) share the bridge and the DSP: one process-wide lock for EEPROM/reset operations, and the block of a project whose program is **not** the last one downloaded shows "DSP: other project" (warning only, writes are not blocked) | Two projects driving one ADAU1701 can't both be right: the last download wins and the other project's sliders would write into a foreign program silently. Several boards = pin each block to one C3 (not done; USB serial number). |
+| D13 | Optional `EEPROM_WP` extension (CMD `0x04`, caps bit1) on an open-drain GPIO, with firmware auto re-protect | The firmware stays a dumb bridge (doesn't guess which writes target the EEPROM); the host unprotects only around an EEPROM write, and a crashed host can't leave it writable. |
+| D12 | Optional `DSP_RESET` extension (CMD `0x03`, HELLO caps bit0) driving the ADAU1701 /RESET from a C3 GPIO | Lets the user restart / re-self-boot the DSP from the channel block ("Reset DSP" button). v1-compatible per L2 §9. |
 
 ## 5. Scope
 
 **In v1:**
+- Self-boot EEPROM: Write Program (image built from the last download), Backup, Restore (L3 §6a). Added in v0.3.
 - 1 PC, 1 C3, 1 ADAU1701 (one IC per channel).
 - Link-Compile-Download.
 - Live tuning (normal writes + safeload).
@@ -82,7 +87,6 @@ Expected result: **Link-Compile-Download**, live tuning (sliders, safeload) and 
 - Automatic device detection, plus a connection-state label on the block.
 
 **Not in v1 (non-goals):**
-- Writing the self-boot EEPROM ("Write latest compilation to E2PROM").
 - Multiple ICs / multiple bridges.
 - SPI.
 - Other SigmaDSP chips. (The ADAU1401/1702 share the Sigma100 family and probably work, but are untested.)
@@ -97,15 +101,15 @@ Each item gives how to check it. The plugin must log each Package type the **fir
 
 | # | Question | How to check | Affects |
 |---|---|---|---|
-| Q1 | How to install the DLL so SigmaStudio finds it (which folder, any registration?) | Owner of the earlier plugin knows. Write it into L1 §2. | Deployment |
-| Q2 | Exact shape of the `ReadWrite` Package array for Readback (groups of 3? which pack is the read?) and the expected `PackageReturn` | Drop a Readback cell, read the log | L1 §6.4 |
+| Q1 | ~~How to install the DLL~~ **Answered:** an `<addin name="SigLink.dll" path="<dir>" Enabled="True"/>` entry in `%APPDATA%\Analog Devices\SigmaStudio 4.7\addins.xml` (`plugin/install.ps1`), or copy the DLL into the SigmaStudio folder. See L1 §2. | — | Deployment |
+| Q2 | ~~Shape of ReadWrite for Readback~~ **Answered:** 2 packs (write capture 2 B, `FixInt32Package` read 3 B, both at `0x081A`, mode −1). The value must be delivered through the `IAsyncRead` callback. See L1 §6.4. | — | L1 §6.4 |
 | Q3 | Does SigmaStudio use the return value of `Read(Package)` when the driver has `IAsyncRead`? | Log; try returning a filled value vs an empty one | L1 §6.3 |
 | Q4 | Effect of `PCdevicesCount` returning 0 (no device) on Link/Download, and when it is called | Unplug the C3 → Link | L1 §4.3 |
-| Q5 | The order and contents of the write sequence for Link-Compile-Download (CoreRegister value 1st/last) | Read the log on download | Confirms L3 §5.5 |
+| Q5 | ~~Download order~~ **Answered:** exactly L3 §5.5 (CoreRegister `00 18` → Program 5120 B → Param 4096 B → HWConFiguration 24 B, all `Write(Package)`, mode 0). Slider/DC changes arrive as single `Write(Package)` (FixInt32Package, mode 0). | — | L3 §5.5 |
 | Q6 | Which `parameterName` values appear for cells other than Program/Param/HWConfig/CoreRegister | Log | Only for the log |
 | Q7 | Does `FixInt32Package.TruncatedValue` give the right value from a 3-byte readback / 4-byte param read? | Compare with the value SigmaStudio shows via USBi (if one is available) or a computed value | L1 §6 |
-| Q8 | With the COM port opened **DTR = RTS = false**: does the C3 still send data to the PC normally, and does it not reset? (Some CDC stacks only send when DTR = 1.) | First firmware test: open the port with DTR/RTS false, send HELLO; then open it with DTR = true, compare | L2 §1, §7 |
-| Q9 | The exact signatures of the SigmaStudio API (L1 §2.1) | Open BaseLib.dll / FixIntLib.dll in Visual Studio's **Object Browser** (that is reading the public API, not RE) | L1 |
+| Q8 | ~~DTR = RTS = false OK?~~ **Answered (HW, 2026-12-15):** yes. The C3 does not reset and sends responses normally with both lines held false. | — | L2 §1, §7 |
+| Q9 | ~~Exact API signatures~~ **Answered** from the public metadata of SigmaStudio 4.7: see L1 §2.1 (notably `Package`/`PackageReturn`/`ComStatus` live in **DataLib.dll**, namespace `Analog.BaseLib.IC`; `Package.address` is `uint`). | — | L1 |
 
 ## 7. Glossary
 

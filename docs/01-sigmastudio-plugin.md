@@ -22,9 +22,9 @@
 | Framework references | `System`, `System.Windows.Forms`, `System.Drawing`, `System.IO.Ports` (COM), `System.Management` (WMI, find COM ports by VID/PID) |
 | Embedded resources | Toolbox icon 16×16 `.ico` (named in `[ToolboxBitmap]`), logo `.png` for the block. Resource name = `<RootNamespace>.<file name>` |
 | **Do not** reference | `SStudio.exe` or SigmaStudio internals other than the classes above |
-| Deploy | **(Q1)** Which folder to copy the DLL into, and whether registration is needed: to be filled in. If the plugin is split into several DLLs, they must sit in the same folder. |
+| Deploy | **Either** register it in `%APPDATA%\Analog Devices\SigmaStudio 4.7\addins.xml` with an absolute folder: `<addin name="SigLink.dll" path="D:\...\bin\x86\Debug" Enabled="True" />` (`plugin/install.ps1` does this; close SigmaStudio first), **or** copy `SigLink.dll` into the SigmaStudio install folder and add the entry with `path="."`. The add-in list is read at start-up. |
 
-Namespaces used: `Analog.BaseLib.Channel` (BaseChannel, BaseHWdriver, Package, PackageReturn, IAsyncRead, AsyncReadHandler, AsyncReadArgs, ComStatus, HWdriverKey, the attributes), `Analog.BaseLib.IC` (BaseIC). `FixInt32Package` lives in one of those two namespaces (assembly FixIntLib).
+Namespaces/assemblies (verified against SigmaStudio 4.7 metadata, Q9): `Analog.BaseLib.Channel` in **BaseLib.dll** (BaseChannel, BaseHWdriver, IAsyncRead, AsyncReadHandler, AsyncReadArgs, HWdriverKey, the attributes); `Analog.BaseLib.IC` in **DataLib.dll** (`Package`, `PackageReturn`, `ComStatus`) and in BaseLib.dll (`BaseIC`, `FixInt32Package`). So `DataLib.dll` **is** required.
 
 **Recommend one DLL.** The earlier plugin split into 2 DLLs (the second loaded by reflection) only because of heavy BLE/WebView2 dependencies. SigLink only needs `System.IO.Ports` + `System.Management`.
 
@@ -40,10 +40,11 @@ This doc does not have the full signatures of the SigmaStudio API (**Q9**: confi
 | `BaseHWdriver` | ctor `()`; overrides: `bool DoCommunicationInit()`, `PackageReturn Read(Package)`, `PackageReturn Read(Package[])`, `bool Write(Package)`, `bool Write(Package[])`, `PackageReturn ReadWrite(Package[])` |
 | `IAsyncRead` | 1 method: `void RegisterAsyncReadCallback(AsyncReadHandler handler)` |
 | `AsyncReadHandler` | Delegate invoked as `handler(null, new AsyncReadArgs(pack, packReturn))`; i.e. (sender object, AsyncReadArgs). Failure: `handler(null, new AsyncReadArgs(null, null))`. |
-| `PackageReturn` | `new PackageReturn()` + set the properties `Name` (string), `ReadAddress` (int), `ReturnData` (assigned both `double[]` and `byte[]`), `ReturnBytes` (assigned `byte[]`; the original driver assigns `object[]`, so the declared type is likely `Array`/`object`) |
-| `Package` | Fields `parameterName`, `address`, `values` (byte[]), `mode` (int), `read` (bool), `status`, `sender` |
+| `PackageReturn` | ctor `()` or `(string name, Array data)`; properties `Name` (string), `ReturnData` (**Array**), `ReturnBytes` (**Array**); field `ReadAddress` (**uint**) |
+| `Package` | Fields `parameterName` (string), `address` (**uint**), `values` (byte[]), `mode` (int), `read` (bool), `readwrite` (bool), `status` (ComStatus), `sender`, `chip`, `deviceAddress` (int), `capture` (bool), `ReadBackAddress` (int), and others not used by SigLink |
 | `ComStatus` | Uses the member `ComStatus.Sent` |
-| `FixInt32Package : Package` | Property `Values` (byte[], settable), `TruncatedValue` (double). The namespace is `Analog.BaseLib.Channel` or `Analog.BaseLib.IC` (the earlier plugin only `using`-ed those two). |
+| `FixInt32Package : Package` | Namespace `Analog.BaseLib.IC`. Property `Values` (byte[], settable), `TruncatedValue` (double, get) |
+| `BaseHWdriver.ChipAddress` | int property. SigLink derives the 7-bit I2C address from it: `0x68–0x6F` → `>> 1`, `0x34–0x37` as is, anything else → `0x34` (logged once). |
 | Attributes | `PCprotocol(string)`, `PartProtocol(string)`, `PartNumber(string)` (namespace `Analog.BaseLib.Channel`); `Category`, `Description` (System.ComponentModel); `ToolboxBitmap` (System.Drawing) |
 
 ## 3. Class structure
@@ -56,8 +57,10 @@ SigLinkChannel : BaseChannel                [PCprotocol("SigLink")] [Category("C
 SigLinkDriver : BaseHWdriver, IAsyncRead    [PCprotocol("SigLink")] [PartProtocol("I2C")] [PartNumber("SigLinkDriver")]
   └─ Read/Write/ReadWrite → Adau1701Mapper → ILinkTransport
 
-Adau1701Mapper        Package → sequence of L2 ops (safeload, readback, masking, splitting)  (§6)
-ILinkTransport        WRITE/READ/HELLO over a COM port, worker thread, detection    (§7, L2)
+Adau1701              Package → sequence of L2 ops (safeload, readback, masking, splitting)  (§6)
+ILinkTransport        Run(job) on one worker thread; ILinkOps = WRITE/READ/DSP_RESET  (§7, L2)
+SerialLinkTransport   COM port, framing/CRC, retry, detection                     (L2)
+TransportHub          one shared, ref-counted transport per process               (README D11)
 ```
 
 The names `SigLink`, `SigLinkChannel`, `SigLinkDriver` are **placeholders**. The rule that matters:
@@ -127,6 +130,8 @@ public override bool UpdateComs(int cs) => true;
 
 Updates come from the transport's `ConnectionChanged(bool connected, string name)` event, which fires on a background thread. **You must** check `label.IsHandleCreated`, then use `label.BeginInvoke(...)` to change it.
 
+- Below the label: a **Reset DSP** button (enabled while connected) → L2 `DSP_RESET` (fw ≥ 1.1 with a reset GPIO).
+
 `public override bool OnContextClick(GoInputEventArgs evt, GoView view) => true;` (no right-click menu in v1).
 
 ## 5. The driver: `BaseHWdriver, IAsyncRead`
@@ -162,7 +167,7 @@ public class SigLinkDriver : BaseHWdriver, IAsyncRead
 | `parameterName` (string) | Kind of data. Known values: `"Program Data"` (Program RAM), `"Param"` (all of Param RAM), `"IC 1.HWConFiguration"` (config register block), `"IC 1.CoreRegister"` (core control register). Anything else is a parameter of a specific cell (live tuning). The `"IC 1."` prefix is the IC name in the project, so compare with `EndsWith("HWConFiguration")` / `EndsWith("CoreRegister")`. |
 | `address` (int) | 16-bit **subaddress** on the ADAU1701, i.e. a **word/register address**, not a byte address. Param RAM `0x0000–0x03FF`, Program RAM `0x0400–0x07FF`, registers `0x0800–0x0827`. |
 | `values` (byte[]) | Data in **big-endian**, exactly as the bytes that follow the subaddress on I2C. Length = a multiple of the word size of that region (param 4, program 5, a register = its own width). For a read: `values.Length` = number of bytes to read. |
-| `mode` (int) | `1` = **safeload**; `0` or `3` = normal write |
+| `mode` (int) | `1` = **safeload**; `0` or `3` = normal write; `-1` = Readback packs (normal write) |
 | `read` (bool) | `true` = this pack is a read (inside `ReadWrite`) |
 | `status` | Set `ComStatus.Sent` after a successful read |
 | `sender` | The algorithm/cell that sent it. Only for logging (cell name). |
@@ -242,21 +247,19 @@ error → log + return null
 build PackageReturn (below) and return it
 ```
 
-The expected shape of `PackageReturn`, according to notes on the original driver **(Q2, unconfirmed)**:
-- `Name = packs[0].parameterName`
-- `ReturnData = new double[packs.Length / 3]`
-- `ReturnBytes = new object[packs.Length / 3]`
+**Verified with SigmaStudio 4.7 (Q2, 2026-12-15).** One Readback cell = **2 packs**, both `mode = -1`, `readwrite = true`, `sender = ReadBackAlg`:
 
-That is, **each readback occupies 3 packs**. L3 §5.4 only needs 2 steps (write capture, read), so the role of the 3rd pack is unknown (perhaps the second capture register, or a dummy pack). **Only packs with `read == true`** fill the result. For each such pack `j`:
-- `ReturnData[j / 3] = f.TruncatedValue` (if it is a `FixInt32Package`; otherwise leave it 0)
-- `ReturnBytes[j / 3] = pack.values`
+| # | Type | read | address | values |
+|---|---|---|---|---|
+| 0 | `Package` | false | `0x081A` | 2 B capture setting (e.g. `00 6E`) |
+| 1 | `FixInt32Package` | true | `0x081A` | 3 B placeholder → filled with the captured value |
 
-If one group of 3 holds more than one read pack, the later one overwrites the earlier one, and a warning is logged.
+**The cell only updates through the `IAsyncRead` callback**, not from the return value. A `ReadWrite` that only returns a `PackageReturn` leaves the cell waiting forever. So, after the synchronous ops:
+- for every read pack: build its `PackageReturn` exactly as in §6.3 (`ReturnData = new double[] { f.TruncatedValue }`), then `callback(null, new AsyncReadArgs(pack, ret))` (via the ThreadPool);
+- on any error: `callback(null, new AsyncReadArgs(null, null))`, return `null`;
+- return the last read pack's `PackageReturn`.
 
-Until Q2 is confirmed:
-- Implement it this way.
-- Log the full pack array (index, type, name, address, len, read, mode) the first time.
-- When `packs.Length % 3 != 0`, log a warning but still run the writes/reads in order.
+The captured 3 bytes are the top 24 bits of the 28-bit value (5.19): DC = 0.5 (`0x00400000`) reads back `04 00 00`. `FixInt32Package.TruncatedValue` converts it (Q7: check the value shown in the cell).
 
 > Note on the earlier plugin: its `ReadWrite` returned at the first read pack (skipping later packs), returned an **empty** result (because its Read was async), and still called `base.ReadWrite` after the loop (risk of writing twice). **Do not** copy that pattern.
 
