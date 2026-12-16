@@ -160,7 +160,7 @@ T = {
         'title': 'SigLink {rel} – nạp ADAU1701 từ SigmaStudio qua ESP32',
         'lead': 'Nạp và tinh chỉnh ADAU1701 từ SigmaStudio {ss} qua một board ESP32 giá rẻ cắm USB, thay cho mạch nạp USBi: Link-Compile-Download, kéo slider, Readback, và ghi chương trình vào EEPROM self-boot. Chọn đúng board bạn có: hai bộ cài dùng chung plugin, chỉ khác firmware và cách nối dây.',
         'guide': 'Hướng dẫn', 'download': 'Tải bộ cài ({size})',
-        'footer': 'SigLink dùng giấy phép PolyForm Noncommercial 1.0.0: miễn phí cho mục đích phi thương mại; dùng thương mại cần xin phép tác giả qua GitHub. SigmaStudio là phần mềm của Analog Devices. esptool của Espressif Systems (GPLv2), đóng gói nguyên bản trong bộ cài.',
+        'footer': 'SigLink dùng giấy phép PolyForm Noncommercial 1.0.0: miễn phí cho mục đích phi thương mại; dùng thương mại cần xin phép BeeDSP qua GitHub. SigmaStudio là phần mềm của Analog Devices. esptool của Espressif Systems (GPLv2), đóng gói nguyên bản trong bộ cài. Mã nguồn: <a href="https://github.com/BeeDSP/SigLink">github.com/BeeDSP/SigLink</a>.',
     },
     'en': {
         'get': 'Download the installer for the {board}', 'dl': 'Download {zip}',
@@ -172,7 +172,7 @@ T = {
         'title': 'SigLink {rel} – program the ADAU1701 from SigmaStudio over an ESP32',
         'lead': 'Program and tune an ADAU1701 from SigmaStudio {ss} through a cheap ESP32 board on USB, instead of a USBi programmer: Link-Compile-Download, sliders, Readback, and writing the program to the self-boot EEPROM. Pick the board you have: both installers share the same plugin, only the firmware and the wiring differ.',
         'guide': 'Guide', 'download': 'Download installer ({size})',
-        'footer': 'SigLink is licensed under the PolyForm Noncommercial License 1.0.0: free for noncommercial use; commercial use needs the author\'s permission (ask through GitHub). SigmaStudio is software by Analog Devices. esptool by Espressif Systems (GPLv2), bundled unmodified in the installer.',
+        'footer': 'SigLink is licensed under the PolyForm Noncommercial License 1.0.0: free for noncommercial use; commercial use needs permission from BeeDSP (ask through GitHub). SigmaStudio is software by Analog Devices. esptool by Espressif Systems (GPLv2), bundled unmodified in the installer. Source code: <a href="https://github.com/BeeDSP/SigLink">github.com/BeeDSP/SigLink</a>.',
     },
 }
 

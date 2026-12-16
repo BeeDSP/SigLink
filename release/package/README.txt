@@ -40,3 +40,4 @@ Default wiring ({BOARD} -> ADAU1701 board header)
   {WIRING}
 
 Online guide and downloads: {SITE_URL}
+Source code and releases:   https://github.com/BeeDSP/SigLink

@@ -1,4 +1,4 @@
-Required Notice: Copyright 2026 Hoang Kien
+Required Notice: Copyright 2026 BeeDSP (https://github.com/BeeDSP)
 
 # PolyForm Noncommercial License 1.0.0
 

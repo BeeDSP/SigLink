@@ -3,7 +3,9 @@
 A USBi replacement for **ADI SigmaStudio** + **ADAU1701**:
 a SigmaStudio channel plugin (C#) ↔ USB-CDC ↔ **ESP32-C3** or **ESP32-S2** ↔ I2C ↔ ADAU1701.
 
-User downloads and guides: **https://siglink.pages.dev** (one package per board, same plugin).
+**Homepage, downloads and user guides: [https://siglink.pages.dev/](https://siglink.pages.dev/)**
+(Vietnamese / English; one install package per board, same plugin). The same packages are attached
+to the [GitHub releases](https://github.com/BeeDSP/SigLink/releases).
 
 Status: **v0.3**. Works with SigmaStudio 4.7: Link-Compile-Download, sliders, safeload and
 Readback verified on hardware. Self-boot EEPROM: Backup / Restore verified; Write Program's image
@@ -134,13 +136,13 @@ SigmaStudio DLLs are **never** committed (ADI copyright). `.gitignore` blocks `*
 SigLink is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE.md):
 free to use, study, modify and share for personal, hobby, educational, research and other
 noncommercial purposes (and by noncommercial organizations). **Commercial use is not allowed**
-without a separate license from the author: ask through GitHub (open an issue, or contact the
-author via the GitHub profile). Because it restricts commercial use, this is not an OSI
+without a separate license from BeeDSP: ask through GitHub (open an issue on
+[BeeDSP/SigLink](https://github.com/BeeDSP/SigLink/issues)). Because it restricts commercial use, this is not an OSI
 "open source" license.
 
 Third-party components (ESP-IDF, TinyUSB, esptool…) keep their own licenses: see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Contributions: by submitting a pull request you agree that your contribution may be distributed
-under the PolyForm Noncommercial License 1.0.0 and also under commercial licenses granted by the
-author.
+under the PolyForm Noncommercial License 1.0.0 and also under commercial licenses granted by
+BeeDSP.
