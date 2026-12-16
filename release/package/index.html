@@ -25,6 +25,7 @@
   nav.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 28px 0; font-size: 14px; }
   nav.toc .brand { font-weight: 700; font-size: 18px; margin-bottom: 4px; }
   nav.toc .ver { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  nav.toc .lang { font-size: 13px; margin: -12px 0 18px; } nav.toc .lang a { display: inline; padding: 0; margin: 0; border: 0; background: none; color: var(--accent); }
   nav.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
   nav.toc li { margin: 2px 0; }
   nav.toc a { display: block; padding: 5px 10px; border-radius: 6px; color: var(--fg); text-decoration: none; }
@@ -97,6 +98,7 @@
 <nav class="toc" aria-label="Mục lục">
   <div class="brand">SigLink</div>
   <div class="ver">Bản {RELEASE} · firmware {FIRMWARE_VERSION}</div>
+{{LANG_SWITCH}}
   <div class="grp">Chuẩn bị</div>
   <ol>
     <li><a href="#need">Bạn cần gì</a></li>
@@ -197,7 +199,7 @@
 
 {{CONSOLE_FW}}
 
-<span class="c-w">Done. Next: open index.html in this folder (step 6 onwards).
+<span class="c-w">Done. Next: open index.en.html (English) or index.html (Vietnamese) in this folder, step 6 onwards.
 In SigmaStudio: Hardware Configuration &gt; Tree ToolBox &gt; Communication Channels &gt;
 "SigLink (ESP32-C3 USB)" (the same channel for every board), then wire it to the ADAU1701 block.</span>
 Press any key to continue . . .</pre>

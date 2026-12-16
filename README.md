@@ -81,14 +81,23 @@ Inside an ESP-IDF environment (it builds both firmwares), with the Release|x86 p
 
 ```
 python release/build_site.py [--plugin-dll path\to\SigLink.dll] [--skip-fw-build]
-wrangler pages deploy dist/site --project-name siglink --branch main    # https://siglink.pages.dev
+cd dist && wrangler pages deploy site --project-name siglink --branch main    # https://siglink.pages.dev
 ```
+
+Run the deploy from `dist/`: Pages then also deploys `dist/functions/_middleware.js` (copied from
+`release/functions/`), the language detection. Vietnamese pages sit at the root (`/`, `/esp32c3`,
+`/esp32s2`), English ones under `/en/`. A Vietnamese page asked for by a browser whose
+`Accept-Language` does not prefer Vietnamese redirects to its English twin; the language links
+(`?lang=vi|en`) store the choice in a `siglink_lang` cookie, which wins over the header. English
+pages are only switched by that cookie.
 
 `release/release.json` holds the release number, the boards, the site URL and the pinned esptool.
 Output `dist/site/`: `index.html` (pick a board), `esp32c3.html` / `esp32s2.html` (online guide with
-the download button, SHA-256), `guide/`, `download/SigLink-<release>-<chip>.zip` (≈ 11 MB each).
-The guide is one template (`release/package/index.html`) plus per-board fragments
-(`release/boards/<chip>/*.html`, `board.json`); the same `siglink-setup.ps1` reads the chip from
+the download button, SHA-256), the same pages in English under `en/`, `guide/`, `download/SigLink-<release>-<chip>.zip` (≈ 11 MB each).
+The guide is one template per language (`release/package/index.html` Vietnamese,
+`release/i18n/en/index.html` English) plus per-board fragments (`release/boards/<chip>/*.html`,
+`board.json`; English in `release/boards/<chip>/en/`); each zip carries both (`index.html`,
+`index.en.html`); the same `siglink-setup.ps1` reads the chip from
 `manifest.json`. Each zip:
 
 | In the zip | |

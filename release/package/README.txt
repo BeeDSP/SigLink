@@ -4,7 +4,8 @@ SigLink {RELEASE} - {BOARD} USB bridge for ADI SigmaStudio + ADAU1701
 Contents
   install.bat      1) installs / replaces the SigmaStudio plugin
                    2) flashes the SigLink firmware into the {CHIP} and checks the wiring
-  index.html       step-by-step guide (open it in a browser): board, wiring, first project
+  index.en.html    step-by-step guide in English (open it in a browser): board, wiring, first project
+  index.html       the same guide in Vietnamese
   uninstall.bat    removes the plugin from SigmaStudio (the board firmware is left as is)
   plugin\          SigLink.dll {PLUGIN_VERSION}
   firmware\        {FIRMWARE_FILE} (firmware {FIRMWARE_VERSION})
@@ -15,7 +16,7 @@ Before you start
   - The {BOARD} is plugged into this PC (USB data cable) and wired to the ADAU1701 board.
   - No Python, ESP-IDF or driver install is needed.
 
-Install  (full illustrated steps: index.html)
+Install  (full illustrated steps: index.en.html)
   1. Extract the whole zip to a folder (do not run it from inside the zip).
   2. Close SigmaStudio.
   3. Double-click install.bat and follow the messages.

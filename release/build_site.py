@@ -2,15 +2,17 @@
 """Build the SigLink download site: one install package per board + the online guides.
 
     dist/site/
-      index.html                       pick your board
+      index.html                       pick your board (Vietnamese, the default)
       esp32c3.html, esp32s2.html       online guide, with the download button
+      en/...                           the same pages in English
       guide/*.png                      screenshots shared by every guide
       download/SigLink-<rel>-<chip>.zip
       _headers                         Cloudflare Pages: zips download as attachments
 
 Each zip holds SigLink-<rel>-<chip>/: install.bat, uninstall.bat, tools/siglink-setup.ps1,
 tools/esptool/ (pinned, SHA-256 checked), plugin/SigLink.dll, firmware/*.bin (bootloader +
-partition table + app merged at 0x0), manifest.json, README.txt, index.html (offline guide),
+partition table + app merged at 0x0), manifest.json, README.txt, index.html / index.en.html
+(offline guide, Vietnamese / English),
 SHA256SUMS.txt.
 
 Inputs:
@@ -26,8 +28,9 @@ Inputs:
 Usage:
   python release/build_site.py --plugin-dll path/to/SigLink.dll
   python release/build_site.py --plugin-dll ... --skip-fw-build      # reuse fw/build-<chip>
-Deploy (Cloudflare Pages):
-  wrangler pages deploy dist/site --project-name siglink --branch main
+Deploy (Cloudflare Pages; run from dist/ so dist/functions/_middleware.js, the language
+detection, is deployed with the site):
+  cd dist && wrangler pages deploy site --project-name siglink --branch main
 """
 import argparse
 import hashlib
@@ -137,50 +140,112 @@ def fill(text, values, fragments):
     return text
 
 
-def board_fragments(chip):
-    d = os.path.join(REL, 'boards', chip)
+# Languages. Vietnamese is the default (site root, index.html in the zip); English lives in
+# /en/ on the site and index.en.html in the zip. A board's English fragments are in
+# release/boards/<chip>/en/ (same file names), the English page template in release/i18n/en/.
+LANGS = ['vi', 'en']
+TEMPLATE = {'vi': os.path.join(REL, 'package', 'index.html'), 'en': os.path.join(REL, 'i18n', 'en', 'index.html')}
+OFFLINE_NAME = {'vi': 'index.html', 'en': 'index.en.html'}
+WEB_DIR = {'vi': '', 'en': 'en'}           # site subfolder
+UP = {'vi': '', 'en': '../'}               # from a page back to the site root (guide/, download/)
+
+T = {
+    'vi': {
+        'get': 'Tải bộ cài cho {board}', 'dl': 'Tải {zip}',
+        'req': 'Plugin {plugin} · firmware {fw} · SigmaStudio {ss} · Windows 10/11 64-bit.',
+        'extract': 'Giải nén cả file zip ra một thư mục rồi làm theo các bước bên dưới. Trong thư mục đó cũng có bản offline của trang này (<code>index.html</code>).',
+        'other': 'Dùng board khác? <a href="index.html">Chọn board</a>.',
+        'card_off': '    <div class="card"><b>Bộ cài SigLink</b>Thư mục có <code>install.bat</code> (chính là thư mục chứa trang này).</div>',
+        'card_web': '    <div class="card"><b>Bộ cài SigLink</b>Tải ở <a href="#get">nút phía trên</a>, giải nén ra một thư mục có <code>install.bat</code>.</div>',
+        'title': 'SigLink {rel} – nạp ADAU1701 từ SigmaStudio qua ESP32',
+        'lead': 'Nạp và tinh chỉnh ADAU1701 từ SigmaStudio {ss} qua một board ESP32 giá rẻ cắm USB, thay cho mạch nạp USBi: Link-Compile-Download, kéo slider, Readback, và ghi chương trình vào EEPROM self-boot. Chọn đúng board bạn có: hai bộ cài dùng chung plugin, chỉ khác firmware và cách nối dây.',
+        'guide': 'Hướng dẫn', 'download': 'Tải bộ cài ({size})',
+        'footer': 'SigmaStudio là phần mềm của Analog Devices. esptool của Espressif Systems (GPLv2), đóng gói nguyên bản trong bộ cài.',
+    },
+    'en': {
+        'get': 'Download the installer for the {board}', 'dl': 'Download {zip}',
+        'req': 'Plugin {plugin} · firmware {fw} · SigmaStudio {ss} · Windows 10/11 64-bit.',
+        'extract': 'Extract the whole zip to a folder, then follow the steps below. That folder also holds an offline copy of this page (<code>index.en.html</code>).',
+        'other': 'Another board? <a href="index.html">Pick your board</a>.',
+        'card_off': '    <div class="card"><b>SigLink installer</b>The folder with <code>install.bat</code> (the folder this page is in).</div>',
+        'card_web': '    <div class="card"><b>SigLink installer</b>Download it with the <a href="#get">button above</a> and extract it to a folder with <code>install.bat</code>.</div>',
+        'title': 'SigLink {rel} – program the ADAU1701 from SigmaStudio over an ESP32',
+        'lead': 'Program and tune an ADAU1701 from SigmaStudio {ss} through a cheap ESP32 board on USB, instead of a USBi programmer: Link-Compile-Download, sliders, Readback, and writing the program to the self-boot EEPROM. Pick the board you have: both installers share the same plugin, only the firmware and the wiring differ.',
+        'guide': 'Guide', 'download': 'Download installer ({size})',
+        'footer': 'SigmaStudio is software by Analog Devices. esptool by Espressif Systems (GPLv2), bundled unmodified in the installer.',
+    },
+}
+
+
+def lang_switch(lang, page, web):
+    """Language links. Web: absolute URLs with ?lang= (the middleware remembers the choice)."""
+    if web:
+        vi = '/%s?lang=vi' % page
+        en = '/en/%s?lang=en' % page
+    else:
+        vi, en = 'index.html', 'index.en.html'
+    if lang == 'vi':
+        return '<div class="lang">Tiếng Việt · <a href="%s" hreflang="en" lang="en">English</a></div>' % en
+    return '<div class="lang"><a href="%s" hreflang="vi" lang="vi">Tiếng Việt</a> · English</div>' % vi
+
+
+def board_fragments(chip, lang):
+    d = os.path.join(REL, 'boards', chip, *([] if lang == 'vi' else [lang]))
     frags = {}
-    for name in os.listdir(d):
+    for name in os.listdir(os.path.join(REL, 'boards', chip)):
         if name.endswith('.html'):
-            frags[name[:-5].upper().replace('-', '_')] = read(os.path.join(d, name)).rstrip('\n')
+            src = os.path.join(d, name)
+            if not os.path.exists(src):
+                sys.exit('missing %s fragment: %s' % (lang, src))
+            frags[name[:-5].upper().replace('-', '_')] = read(src).rstrip('\n')
     return frags
+
+
+def board_info(chip, lang):
+    b = json.loads(read(os.path.join(REL, 'boards', chip, 'board.json')))
+    if lang != 'vi':
+        b.update(json.loads(read(os.path.join(REL, 'boards', chip, lang, 'board.json'))))
+    return b
 
 
 def mb(n):
     return '%.1f MB' % (n / 1e6)
 
 
-def download_block(b):
-    return f'''<div class="note tip" id="get"><strong>Tải bộ cài cho {html.escape(b["board"])}</strong>
-  <p><a class="btn-dl" href="download/{b["zipName"]}" download>Tải {b["zipName"]}</a> ({mb(b["zipSize"])})<br>
-  Plugin {b["pluginVersion"]} · firmware {b["firmwareVersion"]} · SigmaStudio {b["sigmaStudioVersion"]} · Windows 10/11 64-bit.<br>
-  Giải nén cả file zip ra một thư mục rồi làm theo các bước bên dưới. Trong thư mục đó cũng có bản offline của trang này (<code>index.html</code>).<br>
+def download_block(b, lang):
+    t = T[lang]
+    up = UP[lang]
+    return f'''<div class="note tip" id="get"><strong>{html.escape(t["get"].format(board=b["board"]))}</strong>
+  <p><a class="btn-dl" href="{up}download/{b["zipName"]}" download>{t["dl"].format(zip=b["zipName"])}</a> ({mb(b["zipSize"])})<br>
+  {t["req"].format(plugin=b["pluginVersion"], fw=b["firmwareVersion"], ss=b["sigmaStudioVersion"])}<br>
+  {t["extract"]}<br>
   <span style="font-size:13px;color:var(--muted)">SHA-256: <code style="word-break:break-all">{b["zipSha256"]}</code></span></p>
-  <p style="font-size:14px">Dùng board khác? <a href="index.html">Chọn board</a>.</p>
+  <p style="font-size:14px">{t["other"]}</p>
 </div>
 '''
 
 
-PKG_CARD_OFFLINE = '    <div class="card"><b>Bộ cài SigLink</b>Thư mục có <code>install.bat</code> (chính là thư mục chứa trang này).</div>'
-PKG_CARD_WEB = '    <div class="card"><b>Bộ cài SigLink</b>Tải ở <a href="#get">nút phía trên</a>, giải nén ra một thư mục có <code>install.bat</code>.</div>'
-
-
-def landing(cfg, boards):
+def landing(cfg, boards, lang):
+    t = T[lang]
+    up = UP[lang]
     cards = []
     for b in boards:
+        bl = board_info(b['chip'], lang)
         cards.append(f'''  <div class="board">
     <h2>{html.escape(b["board"])}</h2>
-    <p>{html.escape(b["summary"])}</p>
-    <p><a class="btn" href="{b["chip"]}.html">Hướng dẫn</a>
-       <a class="btn alt" href="download/{b["zipName"]}" download>Tải bộ cài ({mb(b["zipSize"])})</a></p>
+    <p>{html.escape(bl["summary"])}</p>
+    <p><a class="btn" href="{b["chip"]}.html">{t["guide"]}</a>
+       <a class="btn alt" href="{up}download/{b["zipName"]}" download>{t["download"].format(size=mb(b["zipSize"]))}</a></p>
     <p class="meta">{b["zipName"]} · plugin {b["pluginVersion"]} · firmware {b["firmwareVersion"]}<br>SHA-256 <code>{b["zipSha256"]}</code></p>
   </div>''')
     return f'''<!DOCTYPE html>
-<html lang="vi">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SigLink {cfg["release"]} – nạp ADAU1701 từ SigmaStudio qua ESP32</title>
+<title>{t["title"].format(rel=cfg["release"])}</title>
+<link rel="alternate" hreflang="vi" href="{cfg["site"]["url"]}/">
+<link rel="alternate" hreflang="en" href="{cfg["site"]["url"]}/en/">
 <style>
   :root {{ --bg:#fbfbfc; --fg:#1d2127; --muted:#5d6672; --line:#e3e6ea; --card:#fff; --accent:#1f6feb; }}
   @media (prefers-color-scheme: dark) {{ :root {{ --bg:#15171a; --fg:#e6e8eb; --muted:#9aa3ad; --line:#2b3036; --card:#1c1f23; --accent:#5b9dff; }} }}
@@ -195,21 +260,28 @@ def landing(cfg, boards):
   .btn {{ display: inline-block; background: var(--accent); color: #fff; padding: 8px 16px; border-radius: 8px; text-decoration: none; font-weight: 600; margin: 4px 6px 4px 0; }}
   .btn.alt {{ background: transparent; color: var(--accent); border: 2px solid var(--accent); padding: 6px 14px; }}
   .meta {{ font-size: 13px; color: var(--muted); word-break: break-all; }}
+  .lang {{ float: right; font-size: 14px; color: var(--muted); }} .lang a {{ color: var(--accent); }}
   footer {{ margin-top: 36px; font-size: 13px; color: var(--muted); }}
 </style>
 </head>
 <body>
 <main>
+  {lang_switch(lang, '', True)}
   <h1>SigLink {cfg["release"]}</h1>
-  <p class="lead">Nạp và tinh chỉnh ADAU1701 từ SigmaStudio {cfg["sigmaStudioVersion"]} qua một board ESP32 giá rẻ cắm USB, thay cho mạch nạp USBi: Link-Compile-Download, kéo slider, Readback, và ghi chương trình vào EEPROM self-boot. Chọn đúng board bạn có: hai bộ cài dùng chung plugin, chỉ khác firmware và cách nối dây.</p>
+  <p class="lead">{t["lead"].format(ss=cfg["sigmaStudioVersion"])}</p>
   <div class="boards">
 {chr(10).join(cards)}
   </div>
-  <footer>SigmaStudio là phần mềm của Analog Devices. esptool của Espressif Systems (GPLv2), đóng gói nguyên bản trong bộ cài.</footer>
+  <footer>{t["footer"]}</footer>
 </main>
 </body>
 </html>
 '''
+
+
+def web_page(text, lang):
+    """A guide page in a site subfolder: point its images back at the shared guide/ folder."""
+    return text.replace('src="guide/', 'src="%sguide/' % UP[lang])
 
 
 def zip_dir(src_dir, zip_path):
@@ -246,12 +318,13 @@ def main():
     os.makedirs(os.path.join(SITE, 'download'))
     shutil.copytree(os.path.join(REL, 'package', 'guide'), os.path.join(SITE, 'guide'))
 
-    template = read(os.path.join(REL, 'package', 'index.html'))
+    templates = {lang: read(TEMPLATE[lang]) for lang in LANGS}
+    os.makedirs(os.path.join(SITE, WEB_DIR['en']), exist_ok=True)
     readme_t = read(os.path.join(REL, 'package', 'README.txt'))
     built = []
     for chip in cfg['boards']:
-        b = json.loads(read(os.path.join(REL, 'boards', chip, 'board.json')))
-        frags = board_fragments(chip)
+        b = board_info(chip, 'vi')
+        frags = {lang: board_fragments(chip, lang) for lang in LANGS}
         fw_file = 'siglink-%s-fw%s.bin' % (chip, fw_version)
         name = 'SigLink-%s-%s' % (release, chip)
         stage = os.path.join(DIST, name)
@@ -283,8 +356,10 @@ def main():
             'BOARD': b['board'], 'CHIP': b['chipName'], 'WIRING': b['wiring'], 'SITE_URL': cfg['site']['url'],
         }
         write(os.path.join(stage, 'README.txt'), fill(readme_t, values, {}), crlf=True, encoding='ascii')
-        offline = dict(frags, DOWNLOAD='', PKG_CARD=PKG_CARD_OFFLINE)
-        write(os.path.join(stage, 'index.html'), fill(template, values, offline))
+        for lang in LANGS:
+            offline = dict(frags[lang], DOWNLOAD='', PKG_CARD=T[lang]['card_off'],
+                           LANG_SWITCH=lang_switch(lang, chip, False))
+            write(os.path.join(stage, OFFLINE_NAME[lang]), fill(templates[lang], values, offline))
 
         sums = []
         for root, dirs, files in os.walk(stage):
@@ -301,17 +376,22 @@ def main():
         info = dict(b, zipName=name + '.zip', zipSize=os.path.getsize(zip_path), zipSha256=sha256(zip_path),
                     pluginVersion=plugin_version, firmwareVersion=fw_version,
                     sigmaStudioVersion=cfg['sigmaStudioVersion'])
-        web = dict(frags, DOWNLOAD=download_block(info), PKG_CARD=PKG_CARD_WEB)
-        write(os.path.join(SITE, chip + '.html'), fill(template, values, web))
+        for lang in LANGS:
+            web = dict(frags[lang], DOWNLOAD=download_block(info, lang), PKG_CARD=T[lang]['card_web'],
+                       LANG_SWITCH=lang_switch(lang, chip, True))
+            write(os.path.join(SITE, WEB_DIR[lang], chip + '.html'), web_page(fill(templates[lang], values, web), lang))
         built.append(info)
         print('   %s  %s  %s' % (info['zipName'], mb(info['zipSize']), info['zipSha256']))
 
-    write(os.path.join(SITE, 'index.html'), landing(cfg, built))
+    for lang in LANGS:
+        write(os.path.join(SITE, WEB_DIR[lang], 'index.html'), landing(cfg, built, lang))
+    shutil.copytree(os.path.join(REL, 'functions'), os.path.join(DIST, 'functions'), dirs_exist_ok=True)
     write(os.path.join(SITE, '_headers'),
           '/download/*\n  Content-Disposition: attachment\n  Cache-Control: public, max-age=300\n')
     step('site ready: %s' % SITE)
-    print('deploy: wrangler pages deploy %s --project-name %s --branch main'
-          % (os.path.relpath(SITE, REPO), cfg['site']['cloudflarePagesProject']))
+    print('deploy (from dist/, so Pages picks up dist/functions/ = the language middleware):')
+    print('  cd dist && wrangler pages deploy site --project-name %s --branch main'
+          % cfg['site']['cloudflarePagesProject'])
 
 
 if __name__ == '__main__':

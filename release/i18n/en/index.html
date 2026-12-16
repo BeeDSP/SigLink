@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SigLink {RELEASE} ({CHIP}) – Installation &amp; user guide</title>
+<style>
+  :root {
+    --bg: #fbfbfc; --fg: #1d2127; --muted: #5d6672; --line: #e3e6ea; --card: #ffffff;
+    --accent: #1f6feb; --accent-soft: #e8f0fe; --ok: #1a7f37; --warn: #9a6700; --warn-soft: #fff6dc;
+    --bad: #c62828; --bad-soft: #fdecec; --tip-soft: #eaf4ff; --code: #f1f3f5; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --fg: #e6e8eb; --muted: #9aa3ad; --line: #2b3036; --card: #1c1f23;
+      --accent: #5b9dff; --accent-soft: #1d2a3d; --ok: #4fbf6a; --warn: #e3b341; --warn-soft: #2d2615;
+      --bad: #ff7b72; --bad-soft: #321b1b; --tip-soft: #182433; --code: #23272c; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.65 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  a { color: var(--accent); }
+  .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; gap: 40px; padding: 0 24px; }
+  nav.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 28px 0; font-size: 14px; }
+  nav.toc .brand { font-weight: 700; font-size: 18px; margin-bottom: 4px; }
+  nav.toc .ver { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  nav.toc .lang { font-size: 13px; margin: -12px 0 18px; } nav.toc .lang a { display: inline; padding: 0; margin: 0; border: 0; background: none; color: var(--accent); }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  nav.toc li { margin: 2px 0; }
+  nav.toc a { display: block; padding: 5px 10px; border-radius: 6px; color: var(--fg); text-decoration: none; }
+  nav.toc a:hover { background: var(--accent-soft); }
+  nav.toc .grp { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 14px 10px 4px; }
+  main { padding: 28px 0 80px; min-width: 0; }
+  header.hero { padding: 8px 0 24px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+  header.hero h1 { font-size: 30px; line-height: 1.25; margin: 0 0 8px; }
+  header.hero p { margin: 0; color: var(--muted); max-width: 70ch; }
+  section { padding-top: 28px; }
+  h2 { font-size: 22px; margin: 0 0 12px; display: flex; align-items: center; gap: 12px; scroll-margin-top: 16px; }
+  h2 .n { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 16px; display: grid; place-items: center; }
+  h3 { font-size: 17px; margin: 22px 0 8px; }
+  p, li { max-width: 75ch; }
+  ol.steps { padding-left: 22px; } ol.steps li { margin: 6px 0; }
+  code, kbd { font-family: Consolas, "Cascadia Mono", monospace; font-size: .9em; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; background: var(--card); padding: 0 6px; border-radius: 4px; }
+  .ui { font-weight: 600; }
+  .path { font-weight: 600; } .path span { color: var(--muted); font-weight: 400; padding: 0 4px; }
+  .note { border-radius: 10px; padding: 12px 16px; margin: 14px 0; border-left: 4px solid; }
+  .note p { margin: 4px 0; }
+  .tip { background: var(--tip-soft); border-color: var(--accent); }
+  .warn { background: var(--warn-soft); border-color: var(--warn); }
+  .bad { background: var(--bad-soft); border-color: var(--bad); }
+  .note strong:first-child { display: block; margin-bottom: 2px; }
+  figure { margin: 16px 0 20px; }
+  figure img, .shot { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); background: #fff; display: block; }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .diagram { background: #f4f5f7; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  .row > figure { flex: 1 1 300px; margin: 8px 0; }
+  table { border-collapse: collapse; margin: 12px 0; font-size: 15px; }
+  th, td { border: 1px solid var(--line); padding: 7px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--code); }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; box-shadow: var(--shadow); }
+  .need { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 12px 0; }
+  .need .card { padding: 12px 16px; } .need b { display: block; }
+  .btn-dl { display: inline-block; background: var(--accent); color: #fff; padding: 8px 16px; border-radius: 8px; text-decoration: none; font-weight: 600; margin: 4px 0; }
+  /* console mockup */
+  .console { background: #0c0c0c; color: #cccccc; border-radius: 8px; overflow: hidden; box-shadow: var(--shadow); font: 13.5px/1.5 Consolas, "Cascadia Mono", monospace; }
+  .console .bar { background: #2b2b2b; color: #ddd; font: 12px "Segoe UI", sans-serif; padding: 6px 12px; }
+  .console pre { margin: 0; padding: 12px 14px; white-space: pre-wrap; }
+  .c-ok { color: #16c60c; } .c-cy { color: #3a96dd; } .c-w { color: #f2f2f2; } .c-y { color: #f9f1a5; } .c-r { color: #e74856; } .c-g { color: #767676; }
+  /* windows dialog mockup */
+  .dlg { width: 100%; max-width: 440px; background: #fff; color: #1b1b1b; border: 1px solid #c9c9c9; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.18); font: 14px "Segoe UI", sans-serif; overflow: hidden; }
+  .dlg .t { display: flex; justify-content: space-between; padding: 8px 12px; background: #f3f3f3; font-size: 13px; }
+  .dlg .b { display: flex; gap: 14px; padding: 16px 18px 8px; }
+  .dlg .ic { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; }
+  .ic.i { background: #0063b1; } .ic.q { background: #0063b1; } .ic.w { background: #e8a300; color: #1b1b1b; } .ic.x { background: #c42b1c; }
+  .dlg .f { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px 14px; background: #f3f3f3; }
+  .dlg .f span { border: 1px solid #c9c9c9; background: #fdfdfd; padding: 4px 18px; border-radius: 4px; min-width: 72px; text-align: center; }
+  .dlg .f span.def { border: 2px solid #0067c0; }
+  .flow { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .arrow { width: 100%; max-width: 440px; text-align: center; color: var(--muted); font-size: 22px; line-height: 1; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 10px; vertical-align: 2px; }
+  .badge.imp { background: var(--bad); color: #fff; }
+  .state { display: inline-block; padding: 0 6px; border-radius: 4px; font-weight: 600; }
+  .s-green { color: #1a7f37; } .s-gray { color: #6e7781; } .s-orange { color: #c35d00; }
+  footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); margin-top: 48px; padding-top: 16px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } nav.toc { position: static; max-height: none; padding-bottom: 0; } }
+  @media print { nav.toc { display: none; } .layout { display: block; } section { break-inside: avoid-page; } }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc" aria-label="Contents">
+  <div class="brand">SigLink</div>
+  <div class="ver">Version {RELEASE} · firmware {FIRMWARE_VERSION}</div>
+{{LANG_SWITCH}}
+  <div class="grp">Preparation</div>
+  <ol>
+    <li><a href="#need">What you need</a></li>
+    <li><a href="#esp32">1. {BOARD}</a></li>
+    <li><a href="#sigmastudio">2. Install SigmaStudio 4.7</a></li>
+    <li><a href="#wiring">3. Wiring</a></li>
+    <li><a href="#power">4. Plug in &amp; power up</a></li>
+    <li><a href="#install">5. Run install.bat</a></li>
+  </ol>
+  <div class="grp">Using it</div>
+  <ol>
+    <li><a href="#hwconfig">6. Add SigLink to the project</a></li>
+    <li><a href="#backup">7. Back up the EEPROM</a></li>
+    <li><a href="#schematic">8. Build a schematic</a></li>
+    <li><a href="#download">9. Link Compile Download</a></li>
+    <li><a href="#write">10. Write Program</a></li>
+  </ol>
+  <div class="grp">More</div>
+  <ol>
+    <li><a href="#buttons">Reset DSP &amp; Restore</a></li>
+    <li><a href="#trouble">Troubleshooting</a></li>
+    <li><a href="#uninstall">Uninstall</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <h1>SigLink – program &amp; tune the ADAU1701 from SigmaStudio through {CHIP}</h1>
+  <p>SigLink replaces the USBi programmer: a cheap {BOARD} board plugs into your computer, connects with 5 wires to the ADAU1701 board, and a plugin for SigmaStudio does the rest. You use SigmaStudio as usual: Link-Compile-Download, drag sliders, Readback, and write the program to the EEPROM so the DSP runs it by itself at power-up.</p>
+</header>
+
+<!-- ================================================================== -->
+{{DOWNLOAD}}
+<section id="need">
+  <h2>What you need</h2>
+  <div class="need">
+    <div class="card"><b>{BOARD} board</b>Nothing needs to be flashed beforehand; the installer flashes the firmware.</div>
+    <div class="card"><b>ADAU1701 board</b>One with the 5-pin header <code>SD SC WP G R</code> and a self-boot EEPROM.</div>
+    <div class="card"><b>5 jumper wires (dupont)</b>Female–female, or whatever fits your header. Keep them as short as possible (&lt; 20 cm).</div>
+    <div class="card"><b>USB-C cable with data lines</b>A charge-only cable will not detect the board.</div>
+    <div class="card"><b>Windows 10/11 64-bit computer</b>No need to install Python or ESP-IDF.</div>
+{{PKG_CARD}}
+  </div>
+</section>
+
+<!-- ================================================================== -->
+<section id="esp32">
+{{BOARD_SECTION}}
+</section>
+
+<!-- ================================================================== -->
+<section id="sigmastudio">
+  <h2><span class="n">2</span>Install SigmaStudio 4.7</h2>
+  <ol class="steps">
+    <li>Download the SigmaStudio 4.7 (64-bit) installer from Analog Devices:<br>
+      <a class="btn-dl" href="https://www.analog.com/media/en/dsp-hardware-software/software-modules/adi_sigmastudio-rel4.7-x64.exe">Download adi_sigmastudio-rel4.7-x64.exe</a></li>
+    <li>Run the downloaded file and click <span class="ui">Next</span> through the default steps until it finishes.</li>
+    <li><b>Open SigmaStudio once, then close it.</b> SigmaStudio only creates its plugin list the first time it starts; the SigLink installer needs this list.</li>
+  </ol>
+  <div class="note warn"><strong>Version 4.7 only</strong><p>SigLink was built and tested with SigmaStudio 4.7. Other versions are not supported.</p></div>
+</section>
+
+<!-- ================================================================== -->
+<section id="wiring">
+  <h2><span class="n">3</span>Wiring</h2>
+{{WIRING}}
+</section>
+
+<!-- ================================================================== -->
+<section id="power">
+  <h2><span class="n">4</span>Plug {CHIP} into the computer &amp; power the ADAU1701</h2>
+  <ol class="steps">
+    <li>Plug {CHIP} into the computer with a USB-C cable that <b>carries data</b>.</li>
+    <li>Power the ADAU1701 board as usual (adapter / the board's own supply).</li>
+    <li>(Optional) Open <span class="ui">Device Manager</span> › <span class="ui">Ports (COM &amp; LPT)</span>: you should see <code>USB Serial Device (COMx)</code>. Windows detects it by itself; no driver needed.</li>
+  </ol>
+</section>
+
+<!-- ================================================================== -->
+<section id="install">
+  <h2><span class="n">5</span>Run install.bat</h2>
+  <ol class="steps">
+    <li><b>Close SigmaStudio</b> if it is open.</li>
+    <li>In the installer folder (extracted, not run from inside the zip file), double-click <code>install.bat</code>.</li>
+    <li>If Windows shows <span class="ui">Windows protected your PC</span>: click <span class="ui">More info</span> › <span class="ui">Run anyway</span>.</li>
+    <li>Wait about 15 seconds. The installer does two things in order: it <b>installs the plugin</b> into SigmaStudio, then <b>flashes the firmware</b> to {CHIP} and checks the wiring.</li>
+  </ol>
+
+  <figure>
+    <div class="console">
+      <div class="bar">C:\Windows\System32\cmd.exe</div>
+<pre><span class="c-w">SigLink {RELEASE}  (plugin {PLUGIN_VERSION}, firmware {FIRMWARE_VERSION})</span>
+<span class="c-ok">   OK   package files verified</span>
+
+<span class="c-cy">== Plugin -&gt; SigmaStudio 4.7</span>
+<span class="c-ok">   OK   copied SigLink.dll {PLUGIN_VERSION} to C:\Users\…\AppData\Local\SigLink\plugin</span>
+<span class="c-ok">   OK   registered in addins.xml (backup: addins.xml.siglink-backup)</span>
+
+{{CONSOLE_FW}}
+
+<span class="c-w">Done. Next: open index.en.html (English) or index.html (Vietnamese) in this folder, step 6 onwards.
+In SigmaStudio: Hardware Configuration &gt; Tree ToolBox &gt; Communication Channels &gt;
+"SigLink (ESP32-C3 USB)" (the same channel for every board), then wire it to the ADAU1701 block.</span>
+Press any key to continue . . .</pre>
+    </div>
+    <figcaption>What you see when everything is fine: green <span class="s-green">OK</span> lines. The last two lines confirm the wiring is correct (DSP at 0x34, EEPROM at 0x50).</figcaption>
+  </figure>
+
+  <ul>
+    <li>If the board <b>already has exactly this firmware version</b>, the installer asks <code>Flash it again anyway? [y/N]</code>. Press <kbd>Enter</kbd> to skip (no need to flash again).</li>
+    <li>If you plugged in <b>several {CHIP} boards</b>, the installer lets you choose which one to flash.</li>
+{{INSTALL_NOTES}}
+    <li>A yellow <code>WARN No ADAU1701 at I2C 0x34</code> line: the firmware was flashed but the DSP was not found. Check the ADAU1701 board power and the SD/SC/G wires (step 3), then run <code>install.bat</code> again.</li>
+    <li>A red <code>FAILED: …</code> line always comes with instructions on how to fix it; see also <a href="#trouble">Troubleshooting</a>.</li>
+  </ul>
+</section>
+
+<!-- ================================================================== -->
+<section id="hwconfig">
+  <h2><span class="n">6</span>Add the ADAU1701 and SigLink to the project</h2>
+  <ol class="steps">
+    <li>Open SigmaStudio and create a new project: <span class="ui">File</span> › <span class="ui">New Project</span> (<kbd>Ctrl</kbd>+<kbd>N</kbd>). The <span class="ui">Hardware Configuration</span> tab appears.</li>
+    <li>In the <span class="ui">Tree ToolBox</span> on the left, open <span class="path">Processors (ICs / DSPs)</span> and drag <b>ADAU1701</b> into the work area.</li>
+    <li>Open <span class="path">Communication Channels</span> and drag <b>SigLink (ESP32-C3 USB)</b> (at the end of the list) into the work area.{{CHANNEL_NOTE}}</li>
+  </ol>
+  <div class="row">
+    <figure><img src="guide/toolbox-processors.png" alt="Tree ToolBox, Processors group with ADAU1701"><figcaption>Processors (ICs / DSPs) › <b>ADAU1701</b></figcaption></figure>
+    <figure><img src="guide/toolbox-channels.png" alt="Tree ToolBox, Communication Channels group with SigLink"><figcaption>Communication Channels › <b>SigLink (ESP32-C3 USB)</b> at the end</figcaption></figure>
+  </div>
+  <ol class="steps" start="4">
+    <li><b>Connect the two blocks:</b> drag the mouse from the <b>blue</b> dot on the right of the SigLink block to the <b>green</b> dot on the left of the ADAU1701 block.</li>
+    <li>When the SigLink block shows the green text <code>SigLink fw {FIRMWARE_VERSION} (COM3)</code>, it is connected to {CHIP}.</li>
+  </ol>
+  <figure><img src="guide/hw-wired.png" alt="SigLink block connected to ADAU1701 in Hardware Configuration"><figcaption>Drag between the two dots circled in red to connect them. The green text (red frame) shows that SigLink is connected.</figcaption></figure>
+
+  <table>
+    <tr><th>Status line on the block</th><th>Meaning</th></tr>
+    <tr><td><span class="state s-green">SigLink fw {FIRMWARE_VERSION} (COM3)</span></td><td>Connected and ready.</td></tr>
+    <tr><td><span class="state s-gray">Not connected</span></td><td>{CHIP} not found: check the USB cable. If you unplug and replug it, the block reconnects by itself (1–2 seconds); no need to restart SigmaStudio.</td></tr>
+    <tr><td><span class="state s-orange">Backup 45%</span>, <span class="state s-orange">Restore: writing 30%</span></td><td>An EEPROM operation is running; wait for it to finish.</td></tr>
+    <tr><td><span class="state s-orange">DSP: other project</span></td><td>You have several projects open and the DSP is running another project's program. Run Link Compile Download in this project before tuning.</td></tr>
+  </table>
+</section>
+
+<!-- ================================================================== -->
+<section id="backup">
+  <h2><span class="n">7</span>Back up the EEPROM <span class="badge imp">IMPORTANT</span></h2>
+  <p>The EEPROM on the ADAU1701 board holds the program the DSP runs by itself at power-up (usually the manufacturer's program). Step 10 will overwrite it. <b>Save a copy first</b> so you can restore it at any time.</p>
+  <ol class="steps">
+    <li>On the SigLink block, click <span class="ui">Backup</span>.</li>
+    <li>Choose where to save the file <code>SigLink-EEPROM-….bin</code> (the name already includes the date and time) and click <span class="ui">Save</span>.</li>
+    <li>Wait a few seconds (the status line shows <span class="state s-orange">Backup …%</span>), then click <span class="ui">OK</span> in the completion message.</li>
+  </ol>
+  <figure>
+    <div class="dlg">
+      <div class="t"><span>SigLink</span><span>✕</span></div>
+      <div class="b"><div class="ic i">i</div><div>EEPROM backed up: 16384 bytes (16 KB detected)<br><span style="color:#555">C:\Users\…\Documents\SigLink-EEPROM-20261215-224500.bin</span></div></div>
+      <div class="f"><span class="def">OK</span></div>
+    </div>
+    <figcaption>The EEPROM size is detected automatically (for example 16 KB for a 24C128 chip).</figcaption>
+  </figure>
+  <div class="note warn"><strong>Keep the backup file safe</strong><p>Copy the <code>.bin</code> file somewhere safe (Google Drive, a USB stick…). It is the only way to return the board to exactly how it was when you bought it.</p></div>
+</section>
+
+<!-- ================================================================== -->
+<section id="schematic">
+  <h2><span class="n">8</span>Build a simple circuit: Input → Volume → Output</h2>
+  <ol class="steps">
+    <li>Switch to the <span class="ui">Schematic</span> tab (next to the Hardware Configuration tab).</li>
+    <li>In the Tree ToolBox, under <span class="path">(IC 1) ADAU1701</span>, drag these into the work area one by one:
+      <ul>
+        <li><span class="path">IO <span>›</span> Input <span>›</span> Input</span></li>
+        <li><span class="path">Volume Controls <span>›</span> Adjustable Gain <span>›</span> Single/Multiple Controls <span>›</span> No Slew (Standard) <span>›</span> Single Volume</span></li>
+        <li><span class="path">IO <span>›</span> Output <span>›</span> Output</span></li>
+      </ul>
+    </li>
+    <li>Wire them: the blue dot of channel <b>0</b> on the <b>Input1</b> block → the green dot on the left of <b>Single 1</b>; the blue dot on the right of <b>Single 1</b> → the green dot of <b>Output1</b> (<code>DAC0</code>).</li>
+  </ol>
+  <figure style="max-width:352px"><img src="guide/toolbox-schematic.png" alt="Tree ToolBox in the Schematic tab, with the IO and Volume Controls groups open"><figcaption>The three blocks to drag (red frames) in the Tree ToolBox.</figcaption></figure>
+  <figure><img src="guide/schematic-wired.png" alt="Schematic: Input1 connected to Single 1 connected to Output1"><figcaption>Result: Input1 (channel 0) → Single 1 → Output1 (DAC0).</figcaption></figure>
+</section>
+
+<!-- ================================================================== -->
+<section id="download">
+  <h2><span class="n">9</span>Link Compile Download</h2>
+  <ol class="steps">
+    <li>Press <kbd>F7</kbd>, or use the menu <span class="path">Action <span>›</span> Link Compile Download</span>.</li>
+    <li>After about half a second, the status bar at the bottom right shows <b>Active: Downloaded</b>. The program is now running on the DSP.</li>
+    <li>Drag the slider of <b>Single 1</b>: the volume changes right away. Each time you drag, SigLink sends the new value to the DSP.</li>
+  </ol>
+  <div class="row">
+    <figure style="flex:0 1 380px"><img src="guide/action-menu.png" alt="Action menu, Link Compile Download F7 item"><figcaption>Action menu › Link Compile Download (F7).</figcaption></figure>
+    <figure style="flex:0 1 230px"><img src="guide/status-downloaded.png" alt="Status bar showing Active: Downloaded"><figcaption>The status bar after the download.</figcaption></figure>
+  </div>
+  <figure><img src="guide/capture-downloaded.png" alt="Capture window listing the Block Writes during the download"><figcaption>The <span class="ui">Capture</span> window lists what was sent to the DSP (registers, Program Data, Param…).</figcaption></figure>
+  <div class="note tip"><strong>This program only lives in RAM</strong><p>It is lost when you power off the ADAU1701 board. To make the DSP run this program by itself at power-up, continue with step 10.</p></div>
+</section>
+
+<!-- ================================================================== -->
+<section id="write">
+  <h2><span class="n">10</span>Write Program: write the program to the EEPROM</h2>
+  <p>The <span class="ui">Write Program</span> button writes the program from the <b>most recent Link Compile Download</b>, together with the <b>current values</b> of the sliders, to the EEPROM. From then on, every time it powers up, the ADAU1701 runs this program by itself, with no computer needed.</p>
+  <ol class="steps">
+    <li>Make sure you have done the <a href="#backup">Backup</a> (step 7) and have just run Link Compile Download (step 9) <b>in this SigmaStudio session</b>.</li>
+    <li>Click <span class="ui">Write Program</span> on the SigLink block and confirm with <span class="ui">OK</span>.</li>
+    <li>Wait a few seconds (write + read back to verify). When asked whether to reset the DSP, choose <span class="ui">Yes</span>.</li>
+    <li>SigLink resets the DSP, waits for it to load from the EEPROM by itself, then checks that the program in the DSP is the one you just wrote.</li>
+  </ol>
+  <div class="flow">
+    <div class="dlg">
+      <div class="t"><span>SigLink</span><span>✕</span></div>
+      <div class="b"><div class="ic w">!</div><div>Write the current program as a self-boot image (517 bytes) into the EEPROM?<br>The current EEPROM content is overwritten (use Backup first if you need it).</div></div>
+      <div class="f"><span class="def">OK</span><span>Cancel</span></div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="dlg">
+      <div class="t"><span>SigLink</span><span>✕</span></div>
+      <div class="b"><div class="ic q">?</div><div>Self-boot image written and verified (517 bytes).<br><br>Reset the DSP now so it boots from the EEPROM?</div></div>
+      <div class="f"><span class="def">Yes</span><span>No</span></div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="dlg">
+      <div class="t"><span>SigLink</span><span>✕</span></div>
+      <div class="b"><div class="ic i">i</div><div>The DSP booted from the EEPROM: its Program RAM matches the written program.</div></div>
+      <div class="f"><span class="def">OK</span></div>
+    </div>
+  </div>
+  <p style="color:var(--muted);font-size:14px">The three dialogs in order: confirm → write done, asks for reset → the DSP runs the right program from the EEPROM.</p>
+  <div class="note warn"><strong>If it reports "Program RAM does not match"</strong><p>The program is in the EEPROM, but the DSP did not load it on reset. Usually the board is not in self-boot mode: check the <b>SELFBOOT</b> jumper/switch on the ADAU1701 board (see the board's documentation), then click <span class="ui">Reset DSP</span> to try again.</p></div>
+  <div class="note tip"><strong>Done!</strong><p>Unplug {CHIP} and power the ADAU1701 board off and on again: the DSP runs the program you just wrote by itself.</p></div>
+</section>
+
+<!-- ================================================================== -->
+<section id="buttons">
+  <h2>The other two buttons: Reset DSP &amp; Restore</h2>
+  <h3>Reset DSP</h3>
+  <p>Pulls the ADAU1701 RESET pin low for a moment (through the <b>R</b> wire). The DSP restarts as if just powered on: it clears the RAM, then loads the program from the EEPROM by itself if the board is in self-boot mode. Use it to test the program in the EEPROM, or to put the DSP back in its initial state without unplugging the power.</p>
+  <h3>Restore</h3>
+  <p>Writes a <code>.bin</code> file to the EEPROM. Use it to <b>restore your Backup</b> (step 7), or to load an <code>E2Prom.bin</code> / <code>E2Prom.Hex</code> file exported by SigmaStudio.</p>
+  <ol class="steps">
+    <li>Click <span class="ui">Restore</span>, choose the <code>.bin</code> (or <code>.hex</code>) file, and confirm with <span class="ui">OK</span>.</li>
+    <li>SigLink only writes the parts that differ from the current content, then reads everything back to verify. 16 KB takes about 2–3 seconds.</li>
+    <li>Click <span class="ui">Reset DSP</span> so the DSP runs the program you just restored.</li>
+  </ol>
+  <figure>
+    <div class="dlg">
+      <div class="t"><span>SigLink</span><span>✕</span></div>
+      <div class="b"><div class="ic i">i</div><div>EEPROM restored and verified (16384 bytes, 512 page(s) changed).</div></div>
+      <div class="f"><span class="def">OK</span></div>
+    </div>
+  </figure>
+  <div class="note tip"><strong>Interrupted halfway?</strong><p>If Restore / Write Program reports an error partway through (cable pulled, power lost…), the EEPROM has only been partly written. Just click again: the next run only writes the parts that still differ.</p></div>
+</section>
+
+<!-- ================================================================== -->
+<section id="trouble">
+  <h2>Troubleshooting</h2>
+  <table>
+    <tr><th>Symptom</th><th>What to do</th></tr>
+    <tr><td><code>FAILED: … add-in list not found</code></td><td>You have never opened SigmaStudio 4.7. Open SigmaStudio, close it, and run <code>install.bat</code> again.</td></tr>
+    <tr><td><code>FAILED: No {CHIP} found</code></td><td>Check the USB-C cable (it must carry data), try another USB port, and see whether Device Manager lists <code>USB Serial Device (COMx)</code>.</td></tr>
+    <tr><td><code>FAILED: COMx is in use by another program</code></td><td>Close SigmaStudio and any programs that use COM ports (Arduino IDE, serial monitor…), then run it again.</td></tr>
+{{TROUBLE_FLASH}}
+    <tr><td><code>FAILED: install.bat was started from inside the zip</code></td><td>Extract the whole zip file (right-click › <span class="ui">Extract All…</span>), then run <code>install.bat</code> from the extracted folder.</td></tr>
+    <tr><td><span class="ui">Write Program</span> shows <code>Nothing to write yet</code></td><td>No Link Compile Download has gone through SigLink since the project was opened. Press <kbd>F7</kbd>, then click Write Program again.</td></tr>
+    <tr><td>The SigLink block shows <span class="state s-gray">Not connected</span></td><td>Replug the USB cable; close any other programs that have the COM port of {CHIP} open.</td></tr>
+    <tr><td><code>WARN No ADAU1701 at I2C 0x34</code> / Download reports a communication error</td><td>The ADAU1701 board has no power, or the SD/SC/G wires are wrong. Check step 3 again.</td></tr>
+    <tr><td><code>WARN I2C bus stuck low</code></td><td>The ADAU1701 board is not powered, or the SD/SC wires are swapped.</td></tr>
+  </table>
+  <p>The plugin's detailed log is at <code>%LOCALAPPDATA%\SigLink\log.txt</code> (paste this path into the File Explorer address bar). Attach this file when you ask for help.</p>
+</section>
+
+<!-- ================================================================== -->
+<section id="uninstall">
+  <h2>Uninstall</h2>
+  <p>Close SigmaStudio and run <code>uninstall.bat</code> in the installer folder. The plugin is removed from SigmaStudio; the firmware on {CHIP} stays as it is.</p>
+</section>
+
+<footer>SigLink {RELEASE} · firmware {FIRMWARE_VERSION} · SigmaStudio is software by Analog Devices; esptool is by Espressif Systems (GPLv2).</footer>
+</main>
+</div>
+</body>
+</html>
