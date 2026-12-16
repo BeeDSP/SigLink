@@ -10,6 +10,8 @@ Contents
   plugin\          SigLink.dll {PLUGIN_VERSION}
   firmware\        {FIRMWARE_FILE} (firmware {FIRMWARE_VERSION})
   tools\           setup script + esptool {ESPTOOL_VERSION} (Espressif, GPLv2, see tools\esptool\LICENSE)
+  LICENSE.txt      SigLink license: PolyForm Noncommercial 1.0.0 (noncommercial use only)
+  THIRD_PARTY_NOTICES.txt   licenses of ESP-IDF, TinyUSB and esptool used in this package
 
 Before you start
   - SigmaStudio {SIGMASTUDIO_VERSION} is installed and has been started at least once.

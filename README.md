@@ -128,3 +128,19 @@ plugin\SigLinkCli\bin\x86\Debug\SigLinkCli.exe backup my.bin            # / rest
 Only one program can own the COM port: close SigmaStudio (or remove the SigLink block) before using the CLI or `idf.py`.
 
 SigmaStudio DLLs are **never** committed (ADI copyright). `.gitignore` blocks `*.dll`/`*.exe`.
+
+## License
+
+SigLink is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE.md):
+free to use, study, modify and share for personal, hobby, educational, research and other
+noncommercial purposes (and by noncommercial organizations). **Commercial use is not allowed**
+without a separate license from the author: ask through GitHub (open an issue, or contact the
+author via the GitHub profile). Because it restricts commercial use, this is not an OSI
+"open source" license.
+
+Third-party components (ESP-IDF, TinyUSB, esptool…) keep their own licenses: see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Contributions: by submitting a pull request you agree that your contribution may be distributed
+under the PolyForm Noncommercial License 1.0.0 and also under commercial licenses granted by the
+author.
