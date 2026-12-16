@@ -21,3 +21,7 @@ eeprom-backups/
 # release build output / download cache
 dist/
 release/.cache/
+
+# per-target firmware builds; component manager lock (pinned in main/idf_component.yml)
+fw/build-*/
+fw/dependencies.lock

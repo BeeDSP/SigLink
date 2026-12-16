@@ -1,12 +1,13 @@
-# SigLink setup: (1) install/replace the SigmaStudio plugin, (2) flash the ESP32-C3 bridge.
+# SigLink setup: (1) install/replace the SigmaStudio plugin, (2) flash the bridge board.
 # Started by install.bat / uninstall.bat. Windows PowerShell 5.1 compatible, ASCII only.
+# The same script serves every board: manifest.json says which (chip esp32c3 / esp32s2).
 #
 #   install.bat                    plugin + firmware
 #   install.bat -PluginOnly        only the plugin
 #   install.bat -FirmwareOnly      only the firmware (e.g. a second board)
 #   install.bat -Port COM5         use this port instead of auto-detect
 #   install.bat -Force             re-flash even when the bridge already runs this firmware
-#   uninstall.bat                  remove the plugin (the C3 firmware is left as is)
+#   uninstall.bat                  remove the plugin (the board firmware is left as is)
 param(
     [switch]$PluginOnly,
     [switch]$FirmwareOnly,
@@ -27,10 +28,10 @@ if (-not (Test-Path (Join-Path $Root 'manifest.json'))) {
         Write-Host 'FAILED: install.bat was started from inside the zip.' -ForegroundColor Red
         Write-Host '   Right-click the zip > "Extract All...", open the extracted SigLink-x.y.z folder,'
         Write-Host '   then double-click install.bat there.'
-    } elseif (Test-Path (Join-Path (Split-Path -Parent $Root) 'build-release.ps1')) {
+    } elseif (Test-Path (Join-Path (Split-Path -Parent $Root) 'build_site.py')) {
         Write-Host 'FAILED: this is the package TEMPLATE in the source repo (release\package), not a release.' -ForegroundColor Red
-        Write-Host '   Build it:  pwsh release\build-release.ps1'
-        Write-Host '   then run:  dist\SigLink-<version>\install.bat  (or extract dist\SigLink-<version>.zip)'
+        Write-Host '   Build it:  python release\build_site.py   (or download it from https://siglink.pages.dev)'
+        Write-Host '   then run:  dist\SigLink-<release>-<chip>\install.bat'
     } else {
         Write-Host "FAILED: incomplete SigLink package (manifest.json missing in $Root)." -ForegroundColor Red
         Write-Host '   Extract the whole zip again and run install.bat from the extracted folder.'
@@ -38,6 +39,9 @@ if (-not (Test-Path (Join-Path $Root 'manifest.json'))) {
     exit 1
 }
 $Manifest = Get-Content -Raw (Join-Path $Root 'manifest.json') | ConvertFrom-Json
+$Chip = if ($Manifest.chip) { $Manifest.chip } else { 'esp32c3' }           # packages before 0.4 had no chip field
+$ChipName = if ($Chip -eq 'esp32s2') { 'ESP32-S2' } else { 'ESP32-C3' }
+$BoardName = if ($Manifest.board) { $Manifest.board } else { "$ChipName board" }
 $AddinsDir = Join-Path $env:APPDATA "Analog Devices\SigmaStudio $SigmaStudioVersion"
 $AddinsXml = Join-Path $AddinsDir 'addins.xml'
 $PluginDir = Join-Path $env:LOCALAPPDATA 'SigLink\plugin'
@@ -149,7 +153,7 @@ function Uninstall-Plugin {
         Remove-Item -Recurse -Force $PluginDir
         Ok "deleted $PluginDir"
     }
-    Say '   The ESP32-C3 firmware is left as it is.'
+    Say "   The $ChipName firmware is left as it is."
 }
 
 # --- 2. firmware ----------------------------------------------------------------
@@ -200,7 +204,7 @@ function Invoke-Link([System.IO.Ports.SerialPort]$sp, [byte]$cmd, [byte[]]$paylo
 
 function Open-Bridge([string]$name) {
     $sp = New-Object System.IO.Ports.SerialPort $name, 115200
-    $sp.DtrEnable = $false      # keep DTR/RTS low: toggling them resets the C3 (docs/02 sec 1)
+    $sp.DtrEnable = $false      # keep DTR/RTS low: toggling them resets the board (docs/02 sec 1)
     $sp.RtsEnable = $false
     $sp.ReadTimeout = 300
     $sp.Open()
@@ -226,22 +230,32 @@ function Get-BridgeInfo([string]$name) {
     }
 }
 
-function Find-Bridges {
-    @(Get-CimInstance Win32_PnPEntity -Filter "PNPDeviceID LIKE 'USB\\VID_303A&PID_1001%'" |
+function Find-UsbPorts([string]$usbId) {
+    @(Get-CimInstance Win32_PnPEntity -Filter "PNPDeviceID LIKE 'USB\\$usbId%'" |
         ForEach-Object { if ($_.Name -match '\((COM\d+)\)') { $Matches[1] } } | Sort-Object -Unique)
 }
 
-function Select-Port {
+# SigLink bridges (C3 USB-Serial-JTAG, or S2 TinyUSB with the same VID:PID) / ESP32-S2 ROM download mode.
+function Find-Bridges { Find-UsbPorts 'VID_303A&PID_1001' }
+function Find-S2RomPorts { Find-UsbPorts 'VID_303A&PID_0002' }
+
+function Fail-NoBoard {
+    Fail ("No $ChipName found (USB VID 303A / PID 1001).`n" +
+          "   - Plug the $ChipName in with a USB DATA cable (charge-only cables don't work), directly on its USB connector.`n" +
+          "   - Check Device Manager > Ports (COM & LPT) for 'USB Serial Device (COMx)'.`n" +
+          "   - Then run install.bat again (or install.bat -Port COMx).")
+}
+
+# A SigLink bridge port; $null when none is connected and $allowNone.
+function Select-Port([bool]$allowNone = $false) {
     if ($Port) { return $Port }
     $ports = @(Find-Bridges)          # @(): a single port must stay a 1-element array, not a string
     if ($ports.Count -eq 0) {
-        Fail ("No ESP32-C3 found (USB VID 303A / PID 1001).`n" +
-              "   - Plug the C3 in with a USB DATA cable (charge-only cables don't work), directly on its USB connector.`n" +
-              "   - Check Device Manager > Ports (COM & LPT) for 'USB Serial Device (COMx)'.`n" +
-              "   - Then run install.bat again (or install.bat -Port COMx).")
+        if ($allowNone) { return $null }
+        Fail-NoBoard
     }
     if ($ports.Count -eq 1) { return $ports[0] }
-    Say '   Several ESP32-C3 boards are connected:'
+    Say "   Several $ChipName boards are connected:"
     for ($i = 0; $i -lt $ports.Count; $i++) {
         $info = Get-BridgeInfo $ports[$i]
         $desc = if ($info) { "SigLink fw $($info.Fw)" } else { 'no SigLink firmware' }
@@ -285,35 +299,59 @@ function Test-Wiring([string]$name) {
     }
 }
 
-function Install-Firmware {
-    Step "Firmware $($Manifest.firmwareVersion) -> ESP32-C3"
-    $name = Select-Port
-    Say "   board: $name"
+function Assert-PortFree([string]$name) {
     try { $sp = Open-Bridge $name; $sp.Close() }
     catch [System.UnauthorizedAccessException] {
         Fail "$name is in use by another program (SigmaStudio, a serial monitor, Arduino IDE...). Close it and run again."
     }
     catch { Fail "Cannot open $name`: $($_.Exception.Message)" }
+}
 
+# $true = flash it, $false = already up to date (and the user does not want to re-flash)
+function Confirm-Flash([string]$name) {
     $info = Get-BridgeInfo $name
     if ($info) {
         Say "   currently running SigLink fw $($info.Fw)"
         if ($info.Fw -eq $Manifest.firmwareVersion -and -not $Force) {
             if (-not (Ask-YesNo "This board already runs fw $($info.Fw). Flash it again anyway?")) {
                 Ok 'firmware already up to date'
-                Test-Wiring $name
-                return
+                return $false
             }
         }
     } else {
         Say '   no SigLink firmware on it yet (or it does not answer)'
     }
+    return $true
+}
 
-    $esptool = Join-Path $Root 'tools\esptool\esptool.exe'
-    $bin = Join-Path $Root "firmware\$($Manifest.firmwareFile)"
+function Get-FirmwareBin { Join-Path $Root "firmware\$($Manifest.firmwareFile)" }
+function Get-Esptool { Join-Path $Root 'tools\esptool\esptool.exe' }
+
+# Any SigLink bridge answering HELLO, preferring $preferred. @{ Port; Fw; Caps } or $null.
+function Wait-AnyBridge([string]$preferred, [int]$seconds) {
+    $end = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $end) {
+        $ports = @(Find-Bridges)
+        if ($preferred -and ($ports -contains $preferred)) { $ports = @($preferred) + @($ports | Where-Object { $_ -ne $preferred }) }
+        foreach ($p in $ports) {
+            $info = Get-BridgeInfo $p
+            if ($info) { return @{ Port = $p; Fw = $info.Fw; Caps = $info.Caps } }
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    return $null
+}
+
+# --- ESP32-C3: USB-Serial-JTAG, esptool resets it into download mode on the same COM port ---
+function Install-FirmwareC3 {
+    $name = Select-Port
+    Say "   board: $name"
+    Assert-PortFree $name
+    if (-not (Confirm-Flash $name)) { Test-Wiring $name; return }
+
     Say '   flashing (about 15 s)...'
-    & $esptool --chip esp32c3 --port $name --baud 460800 --before default_reset --after hard_reset `
-        write_flash 0x0 $bin
+    & (Get-Esptool) --chip esp32c3 --port $name --baud 460800 --before default_reset --after hard_reset `
+        write_flash 0x0 (Get-FirmwareBin)
     if ($LASTEXITCODE -ne 0) {
         Fail ("esptool failed (exit $LASTEXITCODE).`n" +
               "   - Close every program that may use $name (SigmaStudio, serial monitors, Arduino IDE...).`n" +
@@ -326,6 +364,112 @@ function Install-Firmware {
     if (-not $info) { Fail "The board did not answer after flashing. Unplug/replug it and run install.bat -FirmwareOnly again." }
     Ok ("bridge answers: SigLink fw {0} on {1} (caps 0x{2:X4})" -f $info.Fw, $name, $info.Caps)
     Test-Wiring $name
+}
+
+# --- ESP32-S2: USB-OTG. The ROM download mode is another USB device (303A:0002) = another COM port ---
+
+# Ask a running SigLink S2 to restart into the ROM download mode: the USB-Serial-JTAG style
+# DTR/RTS sequence that the S2 firmware emulates (usb_link_tusb.c). usbser.sys only sends the
+# line state when DTR is written, so DTR is rewritten after every RTS change.
+function Request-S2Download([string]$name) {
+    $sp = Open-Bridge $name
+    try {
+        $sp.DtrEnable = $true;  Start-Sleep -Milliseconds 100                              # IO0 "low"
+        $sp.RtsEnable = $true;  $sp.DtrEnable = $true;  Start-Sleep -Milliseconds 100      # (1,1)
+        $sp.DtrEnable = $false; Start-Sleep -Milliseconds 100                              # reset held
+        $sp.RtsEnable = $false; $sp.DtrEnable = $false                                     # released: restart
+    } finally {
+        try { $sp.Close() } catch { }
+    }
+}
+
+function Wait-S2Rom([int]$seconds) {
+    $end = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $end) {
+        $roms = @(Find-S2RomPorts)
+        if ($roms.Count -gt 0) { return $roms[0] }
+        Start-Sleep -Milliseconds 300
+    }
+    return $null
+}
+
+function Install-FirmwareS2 {
+    $rom = $null
+    $name = $null
+    if ($Port) {
+        # -Port may name the bridge itself or an S2 already in download mode
+        if (@(Find-S2RomPorts) -contains $Port) { $rom = $Port } else { $name = $Port }
+    } else {
+        $roms = @(Find-S2RomPorts)
+        $name = Select-Port $true
+        if (-not $name -and $roms.Count -gt 0) { $rom = $roms[0] }
+    }
+
+    if ($name) {
+        Say "   board: $name"
+        Assert-PortFree $name
+        if (-not (Confirm-Flash $name)) { Test-Wiring $name; return }
+        Say '   switching the board to download mode...'
+        Request-S2Download $name
+        $rom = Wait-S2Rom 10
+        if (-not $rom) { Warn 'the board did not switch to download mode by itself' }
+    } elseif ($rom) {
+        Say "   ESP32-S2 already in download mode on $rom"
+    } else {
+        Say '   no SigLink ESP32-S2 found'
+    }
+
+    if (-not $rom) {
+        Say ''
+        Say '   Put the S2 Mini in download mode by hand:' 'White'
+        Say '     1. hold the button marked 0' 'White'
+        Say '     2. press and release the button marked RST' 'White'
+        Say '     3. release 0' 'White'
+        Say '   Waiting up to 60 s for it (Ctrl+C to quit)...'
+        $rom = Wait-S2Rom 60
+        if (-not $rom) {
+            Fail ("No ESP32-S2 in download mode (USB VID 303A / PID 0002).`n" +
+                  "   - Use a USB DATA cable, plugged straight into the S2 Mini's USB-C.`n" +
+                  "   - Device Manager > Ports (COM & LPT) shows a new COM port while the board is in download mode.")
+        }
+    }
+    Ok "download mode on $rom"
+    Start-Sleep -Milliseconds 500
+
+    Say '   flashing (about 20 s)...'
+    & (Get-Esptool) --chip esp32s2 --port $rom --before no_reset --after hard_reset write_flash 0x0 (Get-FirmwareBin)
+    if ($LASTEXITCODE -ne 0) {
+        Fail ("esptool failed (exit $LASTEXITCODE).`n" +
+              "   - Close every program that may use $rom (serial monitors, Arduino IDE...).`n" +
+              "   - Put the board in download mode by hand (hold 0, press RST, release 0) and run install.bat -FirmwareOnly again.")
+    }
+    Ok 'flashed'
+
+    Say '   waiting for the bridge to start...'
+    $info = Wait-AnyBridge $name 15
+    if (-not $info) {
+        # Still in the ROM (download mode forced by software is kept across an RTS reset):
+        # clear the force-download flag (RTC_CNTL_OPTION1_REG bit 0) and reset with the watchdog.
+        $still = @(Find-S2RomPorts)
+        if ($still.Count -gt 0) {
+            Say '   still in download mode: leaving it with a watchdog reset...'
+            & (Get-Esptool) --chip esp32s2 --port $still[0] --before no_reset --after watchdog_reset --no-stub `
+                write_mem 0x3F408128 0 0x1 | Out-Null
+            $info = Wait-AnyBridge $name 15
+        }
+    }
+    if (-not $info) {
+        Say '   Press the RST button on the S2 Mini once (or unplug and replug it).' 'White'
+        $info = Wait-AnyBridge $name 30
+    }
+    if (-not $info) { Fail "The board did not answer after flashing. Unplug/replug it and run install.bat -FirmwareOnly again." }
+    Ok ("bridge answers: SigLink fw {0} on {1} (caps 0x{2:X4})" -f $info.Fw, $info.Port, $info.Caps)
+    Test-Wiring $info.Port
+}
+
+function Install-Firmware {
+    Step "Firmware $($Manifest.firmwareVersion) -> $BoardName"
+    if ($Chip -eq 'esp32s2') { Install-FirmwareS2 } else { Install-FirmwareC3 }
 }
 
 # --- main ------------------------------------------------------------------------
@@ -345,7 +489,7 @@ try {
         Write-Host ''
         Say 'Done. Next: open index.html in this folder (step 6 onwards).' 'White'
         Say 'In SigmaStudio: Hardware Configuration > Tree ToolBox > Communication Channels >' 'White'
-        Say '"SigLink (ESP32-C3 USB)", then wire it to the ADAU1701 block.' 'White'
+        Say '"SigLink (ESP32-C3 USB)" (the same channel for every board), then wire it to the ADAU1701 block.' 'White'
     }
     exit 0
 } catch {

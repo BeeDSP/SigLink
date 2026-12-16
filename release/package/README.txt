@@ -1,18 +1,18 @@
-SigLink {RELEASE} - ESP32-C3 USB bridge for ADI SigmaStudio + ADAU1701
+SigLink {RELEASE} - {BOARD} USB bridge for ADI SigmaStudio + ADAU1701
 =========================================================================
 
 Contents
   install.bat      1) installs / replaces the SigmaStudio plugin
-                   2) flashes the SigLink firmware into the ESP32-C3 and checks the wiring
+                   2) flashes the SigLink firmware into the {CHIP} and checks the wiring
   index.html       step-by-step guide (open it in a browser): board, wiring, first project
-  uninstall.bat    removes the plugin from SigmaStudio (the C3 firmware is left as is)
+  uninstall.bat    removes the plugin from SigmaStudio (the board firmware is left as is)
   plugin\          SigLink.dll {PLUGIN_VERSION}
   firmware\        {FIRMWARE_FILE} (firmware {FIRMWARE_VERSION})
   tools\           setup script + esptool {ESPTOOL_VERSION} (Espressif, GPLv2, see tools\esptool\LICENSE)
 
 Before you start
   - SigmaStudio {SIGMASTUDIO_VERSION} is installed and has been started at least once.
-  - The ESP32-C3 is plugged into this PC (USB data cable) and wired to the ADAU1701 board.
+  - The {BOARD} is plugged into this PC (USB data cable) and wired to the ADAU1701 board.
   - No Python, ESP-IDF or driver install is needed.
 
 Install  (full illustrated steps: index.html)
@@ -33,5 +33,7 @@ Where things go
              (backup of the previous file: addins.xml.siglink-backup)
   Log:       %LOCALAPPDATA%\SigLink\log.txt
 
-Default wiring (ESP32-C3 -> ADAU1701 board)
-  GPIO5 -> SDA   GPIO6 -> SCL   GPIO8 -> /RESET   GPIO7 -> EEPROM WP   GND -> GND
+Default wiring ({BOARD} -> ADAU1701 board header)
+  {WIRING}
+
+Online guide and downloads: {SITE_URL}

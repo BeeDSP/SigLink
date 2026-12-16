@@ -6,11 +6,11 @@
 
 | Item | Value |
 |---|---|
-| Interface | The ESP32-C3's built-in **USB-Serial-JTAG** controller (USB Full-Speed, CDC-ACM class). No USB-UART chip in between. |
-| VID:PID | `303A:1001` (Espressif's, **fixed**, cannot be changed on the C3). Any C3/S3/C6 in USB-Serial-JTAG mode has the same ID, so it **must** be confirmed with HELLO (§7). |
+| Interface | USB Full-Speed, CDC-ACM class, no USB-UART chip in between. **ESP32-C3:** the built-in **USB-Serial-JTAG** controller. **ESP32-S2:** TinyUSB CDC-ACM on the USB-OTG controller (the S2 has no USB-Serial-JTAG), firmware `usb_link_tusb.c`. |
+| VID:PID | `303A:1001` (Espressif's, **fixed**, cannot be changed on the C3). Any C3/S3/C6 in USB-Serial-JTAG mode has the same ID, so it **must** be confirmed with HELLO (§7). The S2 firmware **uses the same VID:PID on purpose** (product string `SigLink ESP32-S2`, bcdDevice `0x0200`, serial = MAC), so one plugin finds both boards. The S2's ROM download mode is a different device, `303A:0002` (another COM port). |
 | Windows | Appears as `COMx` (built-in usbser driver, no driver install needed) |
 | Baud rate | Ignored (virtual). The plugin sets 115200 for form's sake. |
-| DTR / RTS | **Hold them still: DTR = false, RTS = false, set BEFORE `Open()`.** The C3's USB-Serial-JTAG treats DTR/RTS patterns as reset / download-mode requests. Toggling them can reset the chip. |
+| DTR / RTS | **Hold them still: DTR = false, RTS = false, set BEFORE `Open()`.** The C3's USB-Serial-JTAG treats DTR/RTS patterns as reset / download-mode requests. Toggling them can reset the chip. The S2 firmware emulates the same behaviour: RTS=1 with DTR=0 holds it "in reset", leaving that state restarts it, into the ROM download mode if DTR=1 was seen before (esptool's sequences). |
 | Byte order | Every multi-byte field = **big-endian** |
 
 ## 2. Frame
@@ -137,14 +137,16 @@ Retrying a NACK once is worth it: it covers the brief window after an ADAU reset
 5. Implementation detail: a port that fails the probe (busy, no HELLO) is retried with exponential back-off (1, 2, 4 … 30 s) instead of every second, so the plugin does not keep grabbing a port that `idf.py flash/monitor` wants. A port that disappears and comes back is probed immediately.
 6. Host parser: while a frame is incomplete it also looks for a later SOF that starts a complete CRC-valid frame, so a stray `0xA5` with a plausible LEN cannot stall a real response until the timeout.
 
-## 8. Requirements for the C3 firmware related to USB
+## 8. Requirements for the bridge firmware related to USB
 
 - **Disable the console/logs on USB-Serial-JTAG**, both the app and the **2nd-stage bootloader**. Route the console to UART0, or set it to none, so log text does not mix into the binary stream.
 - The C3's ROM may still print a boot message onto USB on reset. SOF/CRC hunting (§6) absorbs that junk, but the plugin should `DiscardInBuffer()` before HELLO.
 - RX buffer ≥ `MAX_PAYLOAD + 7` + margin (≥ 9 KB). TX buffer sized for the largest response (READ of 8191 B).
 - When the PC has not opened the port, writes to USB must not block forever: use a TX timeout of **10 ms**, then drop the frame.
 - **(Q8, answered)** Opening with DTR = RTS = false works: the C3 sends normally and does not reset.
-- **ESP-IDF gotcha:** with the console on UART0, IDF never detaches the ROM's printf channel 2 (= USB-Serial-JTAG), so the 2nd-stage bootloader and early app logs still leak onto USB. The firmware sets `CONFIG_BOOTLOADER_LOG_LEVEL_NONE`, early log level WARN, and `app_main` calls `esp_rom_install_channel_putc(2, NULL)` before restoring INFO (UART only).
+- **ESP32-S2 / TinyUSB gotcha:** TinyUSB makes the CDC TX FIFO *overwritable* while DTR is low (`CFG_TUD_CDC_TX_OVERWRITABLE_IF_NOT_CONNECTED`, default 1), and the plugin keeps DTR low: a response longer than the FIFO would overwrite itself. `fw/CMakeLists.txt` builds TinyUSB with it set to 0 and `usb_link_tusb.c` refuses to compile otherwise. The S2 writer refills the 4 KB FIFO as the host drains it and drops the frame after 10 ms **without progress**.
+- **ESP32-S2 logs:** UART0's default pins (GPIO43/44) are not on the S2 Mini headers; the console is moved to GPIO39 (TX) / GPIO40 (RX). The S2 ROM prints nothing on USB in a normal boot.
+- **ESP-IDF gotcha (C3):** with the console on UART0, IDF never detaches the ROM's printf channel 2 (= USB-Serial-JTAG), so the 2nd-stage bootloader and early app logs still leak onto USB. The firmware sets `CONFIG_BOOTLOADER_LOG_LEVEL_NONE`, early log level WARN, and `app_main` calls `esp_rom_install_channel_putc(2, NULL)` before restoring INFO (UART only).
 
 - **Length check per CMD** (after a valid CRC):
   - HELLO: any LEN, the payload is ignored.

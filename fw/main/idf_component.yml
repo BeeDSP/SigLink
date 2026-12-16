@@ -1,0 +1,7 @@
+## ESP32-S2 has no USB-Serial-JTAG: the link runs over TinyUSB CDC-ACM (main/usb_link_tusb.c).
+dependencies:
+  idf: ">=5.5"
+  espressif/esp_tinyusb:
+    version: "~2.4.0"
+    rules:
+      - if: "target == esp32s2"

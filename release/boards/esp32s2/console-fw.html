@@ -1,0 +1,16 @@
+<span class="c-cy">== Firmware {FIRMWARE_VERSION} -&gt; ESP32-S2 Mini</span>
+   no SigLink ESP32-S2 found
+
+<span class="c-w">   Put the S2 Mini in download mode by hand:
+     1. hold the button marked 0
+     2. press and release the button marked RST
+     3. release 0</span>
+   Waiting up to 60 s for it (Ctrl+C to quit)...
+<span class="c-ok">   OK   download mode on COM7</span>
+   flashing (about 20 s)...
+<span class="c-g">esptool.py {ESPTOOL_VERSION} … Chip is ESP32-S2 … Hard resetting with a watchdog...</span>
+<span class="c-ok">   OK   flashed</span>
+   waiting for the bridge to start...
+<span class="c-ok">   OK   bridge answers: SigLink fw {FIRMWARE_VERSION} on COM6 (caps 0x0003)</span>
+<span class="c-ok">   OK   ADAU1701 answers at I2C 0x34</span>
+<span class="c-ok">   OK   self-boot EEPROM answers at I2C 0x50</span>

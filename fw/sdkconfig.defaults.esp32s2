@@ -1,0 +1,26 @@
+# ESP32-S2 Mini (Wemos/Lolin S2 Mini, ESP32-S2FN4R2): link = TinyUSB CDC-ACM on USB-OTG.
+
+# UART0's default pins (GPIO43/44) are not on the S2 Mini headers: put the log console on
+# GPIO39 (TX) / GPIO40 (RX), the far end of the header from the DSP wires. Optional, 115200.
+CONFIG_ESP_CONSOLE_UART_CUSTOM=y
+CONFIG_ESP_CONSOLE_UART_TX_GPIO=39
+CONFIG_ESP_CONSOLE_UART_RX_GPIO=40
+
+# USB descriptor: same VID:PID as the C3's USB-Serial-JTAG CDC port (303A:1001), so the plugin
+# (WMI scan for USB\VID_303A&PID_1001) and the setup script work unchanged. bcdDevice 0x0200
+# keeps Windows' per-device cache apart from a C3. Serial number empty = chip MAC.
+CONFIG_TINYUSB_CDC_ENABLED=y
+CONFIG_TINYUSB_CDC_COUNT=1
+CONFIG_TINYUSB_DESC_USE_ESPRESSIF_VID=y
+# CONFIG_TINYUSB_DESC_USE_DEFAULT_PID is not set
+CONFIG_TINYUSB_DESC_CUSTOM_PID=0x1001
+CONFIG_TINYUSB_DESC_BCD_DEVICE=0x0200
+CONFIG_TINYUSB_DESC_MANUFACTURER_STRING="SigLink"
+CONFIG_TINYUSB_DESC_PRODUCT_STRING="SigLink ESP32-S2"
+CONFIG_TINYUSB_DESC_SERIAL_STRING=""
+CONFIG_TINYUSB_DESC_CDC_STRING="SigLink"
+
+# FIFOs: a READ response is up to 8 KB; the writer refills the TX FIFO as the host drains it.
+CONFIG_TINYUSB_CDC_RX_BUFSIZE=4096
+CONFIG_TINYUSB_CDC_TX_BUFSIZE=4096
+CONFIG_TINYUSB_CDC_EP_BUFSIZE=4096

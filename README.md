@@ -1,7 +1,9 @@
 # SigLink
 
 A USBi replacement for **ADI SigmaStudio** + **ADAU1701**:
-a SigmaStudio channel plugin (C#) ↔ USB-CDC ↔ **ESP32-C3** ↔ I2C ↔ ADAU1701.
+a SigmaStudio channel plugin (C#) ↔ USB-CDC ↔ **ESP32-C3** or **ESP32-S2** ↔ I2C ↔ ADAU1701.
+
+User downloads and guides: **https://siglink.pages.dev** (one package per board, same plugin).
 
 Status: **v0.3**. Works with SigmaStudio 4.7: Link-Compile-Download, sliders, safeload and
 Readback verified on hardware. Self-boot EEPROM: Backup / Restore verified; Write Program's image
@@ -14,32 +16,42 @@ still to be confirmed.
 | `plugin/SigLink/` | Channel plugin (.NET Framework 4.7.2, x86) |
 | `plugin/SigLink.Tests/` | Unit tests: L2 test vectors, parser, ADAU1701 mapping |
 | `plugin/SigLinkCli/` | Bench/debug tool using the plugin's transport (no SigmaStudio needed) |
-| `fw/` | ESP32-C3 bridge firmware (ESP-IDF v5.5) |
+| `fw/` | Bridge firmware (ESP-IDF v5.5): ESP32-C3 (USB-Serial-JTAG) and ESP32-S2 (TinyUSB CDC) |
+| `release/` | Install packages + download site (`build_site.py`), per-board guide fragments in `release/boards/<chip>/` |
 
-## Wiring (reference board)
+## Wiring (reference boards)
 
-| ESP32-C3 | ADAU1701 board |
-|---|---|
-| GPIO5 | SDA |
-| GPIO6 | SCL |
-| GPIO8 | /RESET (optional; strapping pin, must be high at C3 boot: the board's /RESET pull-up does that) |
-| GPIO7 | EEPROM WP (optional, open-drain) |
-| GND | GND |
-| USB (native) | PC |
+| ADAU1701 board | ESP32-C3 SuperMini | ESP32-S2 Mini (Wemos/Lolin) |
+|---|---|---|
+| SD (SDA) | GPIO5 | GPIO35 |
+| SC (SCL) | GPIO6 | GPIO33 |
+| WP (EEPROM write protect, optional, open-drain) | GPIO7 | GPIO18 |
+| R (/RESET, optional) | GPIO8 (strapping pin, must be high at C3 boot: the board's /RESET pull-up does that) | GPIO16 |
+| G (GND) | GND | GND |
+| log UART (optional, 115200) | GPIO21 TX / GPIO20 RX | GPIO39 TX / GPIO40 RX |
+| PC | native USB | native USB (OTG) |
 
-Change pins with `idf.py menuconfig` → *SigLink bridge*. External pull-ups on SDA/SCL are required.
+On the S2 Mini, GPIO35, 33, 18, 16 and GND are five holes in a row on the outer header (back
+view, USB-C down: left edge), in the order of the ADAU header SD SC WP, then R and G swapped.
+Don't use GPIO15 there (on-board LED to GND). Change pins with `idf.py menuconfig` → *SigLink bridge*
+(defaults per target in `fw/main/Kconfig.projbuild`). External pull-ups on SDA/SCL are required.
 
 ## Firmware
+
+One build dir per chip (`sdkconfig.defaults` + `sdkconfig.defaults.<chip>` apply automatically):
 
 ```powershell
 . D:\ESP-IDF\esp-idf\export.ps1
 cd fw
-idf.py set-target esp32c3     # first time only
-idf.py build
-idf.py -p COM3 flash          # close SigmaStudio first: the plugin holds the COM port
+idf.py -B build-esp32c3 -DIDF_TARGET=esp32c3 -DSDKCONFIG=build-esp32c3/sdkconfig build
+idf.py -B build-esp32s2 -DIDF_TARGET=esp32s2 -DSDKCONFIG=build-esp32s2/sdkconfig build
+idf.py -B build-esp32c3 -p COM3 flash    # close SigmaStudio first: the plugin holds the COM port
 ```
 
-Logs go to UART0 (GPIO21 TX, 115200). The USB port carries only L2 frames.
+The S2 build pulls `espressif/esp_tinyusb` from the component registry (`main/idf_component.yml`).
+Flashing an S2 by hand: its ROM download mode is a different COM port (`303A:0002`); hold 0, press
+RST, release 0, then `idf.py -B build-esp32s2 -p <that port> flash`, then press RST.
+Logs go to UART0 (pins above, 115200). The USB port carries only L2 frames.
 
 ## Plugin
 
@@ -62,20 +74,33 @@ Buttons on the block:
 
 Log: `%LOCALAPPDATA%\SigLink\log.txt`. The first call of each kind dumps the full Package list (used to answer Q2–Q7).
 
-## Release package (for users)
+## Release: install packages + download site (for users)
 
-`pwsh release/build-release.ps1` → `dist/SigLink-<version>.zip` (≈ 10 MB):
+Inside an ESP-IDF environment (it builds both firmwares), with the Release|x86 plugin built
+(`dotnet build plugin/SigLink/SigLink.csproj -c Release -p:Platform=x86`, Windows):
+
+```
+python release/build_site.py [--plugin-dll path\to\SigLink.dll] [--skip-fw-build]
+wrangler pages deploy dist/site --project-name siglink --branch main    # https://siglink.pages.dev
+```
+
+`release/release.json` holds the release number, the boards, the site URL and the pinned esptool.
+Output `dist/site/`: `index.html` (pick a board), `esp32c3.html` / `esp32s2.html` (online guide with
+the download button, SHA-256), `guide/`, `download/SigLink-<release>-<chip>.zip` (≈ 11 MB each).
+The guide is one template (`release/package/index.html`) plus per-board fragments
+(`release/boards/<chip>/*.html`, `board.json`); the same `siglink-setup.ps1` reads the chip from
+`manifest.json`. Each zip:
 
 | In the zip | |
 |---|---|
-| `install.bat` | (1) installs/replaces the plugin: copies `SigLink.dll` to `%LOCALAPPDATA%\SigLink\plugin`, removes the downloaded-file mark (.NET won't load a marked DLL), registers it in `addins.xml` (replaces any existing `SigLink.dll` entry, backup `addins.xml.siglink-backup`); (2) finds the C3 by VID/PID, flashes the firmware with the bundled `esptool.exe`, waits for it, checks HELLO + ADAU1701 (0x34) + EEPROM (0x50). Options: `-PluginOnly`, `-FirmwareOnly`, `-Port COMx`, `-Force` |
-| `index.html`, `guide/` | step-by-step user guide (Vietnamese, images in `guide/`): C3 board, SigmaStudio install, wiring, install.bat, first project, Backup, Write Program |
+| `install.bat` | (1) installs/replaces the plugin: copies `SigLink.dll` to `%LOCALAPPDATA%\SigLink\plugin`, removes the downloaded-file mark (.NET won't load a marked DLL), registers it in `addins.xml` (replaces any existing `SigLink.dll` entry, backup `addins.xml.siglink-backup`); (2) finds the board by VID/PID, flashes the firmware with the bundled `esptool.exe` (S2: switches it to the ROM download mode and follows it to its new COM port, or asks for the 0+RST buttons on a blank board), waits for it, checks HELLO + ADAU1701 (0x34) + EEPROM (0x50). Options: `-PluginOnly`, `-FirmwareOnly`, `-Port COMx`, `-Force` |
+| `index.html`, `guide/` | step-by-step user guide (Vietnamese, images in `guide/`), offline copy of the online one: board, SigmaStudio install, wiring, install.bat, first project, Backup, Write Program |
 | `uninstall.bat` | removes the plugin registration and DLL (firmware untouched) |
 | `plugin/`, `firmware/` | `SigLink.dll` (Release x86), merged firmware image for offset 0x0 |
 | `tools/esptool/` | Espressif's standalone esptool (pinned version + SHA-256 in the build script, GPLv2 license and source link included): **no Python or ESP-IDF needed** |
-| `manifest.json`, `SHA256SUMS.txt` | versions; payload check done by the setup |
+| `manifest.json`, `SHA256SUMS.txt` | chip, board, versions; payload check done by the setup |
 
-User prerequisites: SigmaStudio 4.7 installed and started once; the C3 plugged in and wired. The setup runs on the Windows PowerShell 5.1 that ships with Windows.
+User prerequisites: SigmaStudio 4.7 installed and started once; the board plugged in and wired. The setup runs on the Windows PowerShell 5.1 that ships with Windows.
 
 Note for development: `install.bat` and `plugin/install.ps1` both own the `SigLink.dll` entry; run `pwsh plugin/install.ps1` to point SigmaStudio back at your build folder.
 

@@ -1,0 +1,4 @@
+# ESP32-C3 SuperMini: link on the built-in USB-Serial-JTAG, console on UART0 (GPIO21 TX / GPIO20 RX).
+# The ROM printf also writes to USB-Serial-JTAG (channel 2) and IDF only detaches it when the
+# console itself is USJ/none: usb_link_usj.c detaches it, and no secondary console on USJ.
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

@@ -1,23 +1,22 @@
-// SigLink bridge: USB-Serial-JTAG (CDC) <-> I2C. docs/02-link-protocol.md, docs/03-adau1701-i2c.md.
+// SigLink bridge: USB CDC <-> I2C. docs/02-link-protocol.md, docs/03-adau1701-i2c.md.
+// USB side: usb_link.h (ESP32-C3 USB-Serial-JTAG or ESP32-S2 TinyUSB CDC).
 // Logs go to UART0 only; USB carries nothing but L2 frames (docs/02 §8).
 
 #include <string.h>
 
 #include "bridge_i2c.h"
 #include "driver/gpio.h"
-#include "driver/usb_serial_jtag.h"
 #include "esp_log.h"
-#include "esp_rom_sys.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "link_proto.h"
+#include "usb_link.h"
 
 static const char *TAG = "siglink";
 
 #define FW_VER_MAJOR 1
-#define FW_VER_MINOR 3
-#define USB_TX_TIMEOUT_MS 10
+#define FW_VER_MINOR 4
 #define RESET_GPIO CONFIG_SIGLINK_ADAU_RESET_GPIO
 #define RESET_PULSE_MS 10
 
@@ -98,28 +97,12 @@ static uint32_t now_ms(void)
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
-// Write a whole frame; give up after USB_TX_TIMEOUT_MS when the host isn't reading (docs/02 §8).
-static void usb_send(const uint8_t *buf, size_t len)
-{
-    size_t off = 0;
-    int64_t deadline = esp_timer_get_time() + USB_TX_TIMEOUT_MS * 1000;
-    while (off < len) {
-        int w = usb_serial_jtag_write_bytes(buf + off, len - off, pdMS_TO_TICKS(USB_TX_TIMEOUT_MS));
-        if (w > 0) {
-            off += (size_t)w;
-        } else if (esp_timer_get_time() > deadline) {
-            ESP_LOGW(TAG, "tx timeout, dropped %u/%u bytes", (unsigned)(len - off), (unsigned)len);
-            return;
-        }
-    }
-}
-
 // Response: s_tx[5] = STATUS, data (data_len bytes) already at s_tx + 6.
 static void respond(uint8_t seq, uint8_t cmd, uint8_t status, uint16_t data_len)
 {
     s_tx[5] = status;
     size_t n = link_encode(s_tx, seq, cmd, NULL, (uint16_t)(1 + data_len));
-    usb_send(s_tx, n);
+    usb_link_write(s_tx, n);
 }
 
 static void on_frame(void *ctx, uint8_t seq, uint8_t cmd, const uint8_t *p, uint16_t len)
@@ -194,18 +177,12 @@ static void on_frame(void *ctx, uint8_t seq, uint8_t cmd, const uint8_t *p, uint
 
 void app_main(void)
 {
-    // ROM printf channel 2 = USB-Serial-JTAG. Detach it so nothing but L2 frames reach USB
-    // (panic/early-log output then goes to UART0 only), then restore normal logging.
-    esp_rom_install_channel_putc(2, NULL);
     esp_log_level_set("*", ESP_LOG_INFO);
 
-    ESP_LOGI(TAG, "SigLink bridge fw %d.%d, proto %d", FW_VER_MAJOR, FW_VER_MINOR, LINK_PROTO_VERSION);
+    ESP_LOGI(TAG, "SigLink bridge fw %d.%d, proto %d, %s", FW_VER_MAJOR, FW_VER_MINOR, LINK_PROTO_VERSION,
+             CONFIG_IDF_TARGET);
 
-    usb_serial_jtag_driver_config_t ucfg = {
-        .rx_buffer_size = 16 * 1024,                    // >= MAX_PAYLOAD + 7 + margin
-        .tx_buffer_size = 16 * 1024,                    // largest response: READ 8191 B
-    };
-    ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&ucfg));
+    usb_link_init();
     wp_init();
     dsp_reset_init();
 #if CONFIG_SIGLINK_ADAU_RESET_ON_BOOT
@@ -218,8 +195,8 @@ void app_main(void)
     for (;;) {
         size_t space;
         uint8_t *tail = link_parser_tail(&s_parser, &space);
-        int r = usb_serial_jtag_read_bytes(tail, space, pdMS_TO_TICKS(10));
-        link_parser_commit(&s_parser, r > 0 ? (size_t)r : 0, now_ms(), on_frame, NULL);
+        size_t r = usb_link_read(tail, space, 10);
+        link_parser_commit(&s_parser, r, now_ms(), on_frame, NULL);
         wp_poll(now_ms());
         if (s_parser.dropped != last_dropped) {
             ESP_LOGW(TAG, "parser dropped %u frame(s) so far", (unsigned)s_parser.dropped);

@@ -1,15 +1,23 @@
 menu "SigLink bridge"
 
+    # Pin defaults per board. Do not use the USB pins (C3: GPIO18/19, S2: GPIO19/20).
+    # Avoid strapping pins (C3: GPIO2/8/9, S2: GPIO0/45/46).
+    # ESP32-C3 SuperMini: GPIO5..8 side by side.
+    # ESP32-S2 Mini (Wemos/Lolin): GPIO35, 33, 18, 16, GND are five holes in a row on the
+    # outer header, in the same order as the ADAU board header SD SC WP (R G).
+
     config SIGLINK_I2C_SDA_GPIO
         int "I2C SDA GPIO"
-        range 0 21
+        range 0 21 if IDF_TARGET_ESP32C3
+        range 0 46
+        default 35 if IDF_TARGET_ESP32S2
         default 5
-        help
-            Do not use GPIO18/19 (USB D-/D+). Avoid strapping pins GPIO2/8/9.
 
     config SIGLINK_I2C_SCL_GPIO
         int "I2C SCL GPIO"
-        range 0 21
+        range 0 21 if IDF_TARGET_ESP32C3
+        range 0 46
+        default 33 if IDF_TARGET_ESP32S2
         default 6
 
     config SIGLINK_I2C_FREQ_HZ
@@ -18,22 +26,27 @@ menu "SigLink bridge"
         default 400000
 
     config SIGLINK_I2C_INTERNAL_PULLUP
-        bool "Also enable the C3 internal pull-ups (external 2.2-4.7k still required)"
+        bool "Also enable the internal pull-ups (external 2.2-4.7k still required)"
         default y
 
     config SIGLINK_ADAU_RESET_GPIO
         int "GPIO wired to ADAU1701 /RESET (-1 = not wired)"
-        range -1 21
+        range -1 21 if IDF_TARGET_ESP32C3
+        range -1 46
+        default 16 if IDF_TARGET_ESP32S2
         default 8
         help
             Driven high (DSP running) at boot. L2 CMD 0x03 DSP_RESET pulses it low.
-            GPIO2/8/9 are strapping pins: the board must not pull /RESET low while
+            C3: GPIO2/8/9 are strapping pins: the board must not pull /RESET low while
             the C3 boots (the usual pull-up on /RESET is fine; GPIO8 must be high
             at boot). Many C3 boards also put an LED on GPIO8.
+            S2 Mini: do not use GPIO15 (on-board LED to GND, it would drag /RESET down).
 
     config SIGLINK_EEPROM_WP_GPIO
         int "GPIO wired to the self-boot EEPROM WP pin (-1 = not wired)"
-        range -1 21
+        range -1 21 if IDF_TARGET_ESP32C3
+        range -1 46
+        default 18 if IDF_TARGET_ESP32S2
         default 7
         help
             Open-drain: released (board pull-up = write-protected) by default,
@@ -46,7 +59,7 @@ menu "SigLink bridge"
         default 2000
 
     config SIGLINK_ADAU_RESET_ON_BOOT
-        bool "Pulse ADAU1701 /RESET when the C3 boots"
+        bool "Pulse ADAU1701 /RESET when the bridge boots"
         default n
         help
             Off by default so plugging the bridge into a running system does
