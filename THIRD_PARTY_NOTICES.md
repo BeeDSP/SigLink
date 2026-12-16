@@ -8,6 +8,7 @@ It uses, or its release packages contain, the following third-party software und
 | ESP-IDF (Espressif IoT Development Framework) | firmware binaries (both boards) | Apache License 2.0 | https://github.com/espressif/esp-idf |
 | TinyUSB | ESP32-S2 firmware binary | MIT | https://github.com/hathach/tinyusb |
 | esp_tinyusb (Espressif's TinyUSB additions) | ESP32-S2 firmware binary | Apache License 2.0 | https://github.com/espressif/esp-usb |
+| GitHub mark icon (Primer Octicons `mark-github-16`) | download site, guide pages (link to the repository) | MIT | https://github.com/primer/octicons |
 | esptool (standalone Windows build) | release packages, `tools/esptool/`, bundled unmodified | GNU GPL v2 or later | https://github.com/espressif/esptool |
 
 ESP-IDF, TinyUSB and esp_tinyusb are fetched at build time (ESP-IDF install, ESP component

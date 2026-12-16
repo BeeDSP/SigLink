@@ -28,6 +28,7 @@ Inputs:
 Usage:
   python release/build_site.py --plugin-dll path/to/SigLink.dll
   python release/build_site.py --plugin-dll ... --skip-fw-build      # reuse fw/build-<chip>
+  python release/build_site.py ... --packages-from DIR               # site-only change: keep released zips
 Deploy (Cloudflare Pages; run from dist/ so dist/functions/_middleware.js, the language
 detection, is deployed with the site):
   cd dist && wrangler pages deploy site --project-name siglink --branch main
@@ -177,6 +178,22 @@ T = {
 }
 
 
+REPO_URL = 'https://github.com/BeeDSP/SigLink'
+# GitHub mark, from Primer Octicons (mark-github-16), MIT License, Copyright (c) GitHub Inc.
+GH_ICON = ('<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">'
+           '<path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>')
+
+
+def github_link(lang):
+    title = 'Mã nguồn trên GitHub' if lang == 'vi' else 'Source code on GitHub'
+    return '<a class="gh" href="%s" title="%s">%s<span>GitHub</span></a>' % (REPO_URL, title, GH_ICON)
+
+
+def nav_top(lang, page, web):
+    """Top of a guide's sidebar: language links + GitHub link."""
+    return lang_switch(lang, page, web) + '\n<div class="ghrow">%s</div>' % github_link(lang)
+
+
 def lang_switch(lang, page, web):
     """Language links. Web: absolute URLs with ?lang= (the middleware remembers the choice)."""
     if web:
@@ -260,13 +277,16 @@ def landing(cfg, boards, lang):
   .btn {{ display: inline-block; background: var(--accent); color: #fff; padding: 8px 16px; border-radius: 8px; text-decoration: none; font-weight: 600; margin: 4px 6px 4px 0; }}
   .btn.alt {{ background: transparent; color: var(--accent); border: 2px solid var(--accent); padding: 6px 14px; }}
   .meta {{ font-size: 13px; color: var(--muted); word-break: break-all; }}
-  .lang {{ float: right; font-size: 14px; color: var(--muted); }} .lang a {{ color: var(--accent); }}
+  .top {{ float: right; display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--muted); }}
+  .top a {{ color: var(--accent); }}
+  .gh {{ display: inline-flex; align-items: center; gap: 6px; color: var(--fg) !important; text-decoration: none; font-weight: 600; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; background: var(--card); }}
+  .gh:hover {{ border-color: var(--accent); }}
   footer {{ margin-top: 36px; font-size: 13px; color: var(--muted); }}
 </style>
 </head>
 <body>
 <main>
-  {lang_switch(lang, '', True)}
+  <div class="top">{lang_switch(lang, '', True)}{github_link(lang)}</div>
   <h1>SigLink {cfg["release"]}</h1>
   <p class="lead">{t["lead"].format(ss=cfg["sigmaStudioVersion"])}</p>
   <div class="boards">
@@ -299,6 +319,10 @@ def main():
     ap.add_argument('--plugin-dll', default=os.path.join(REPO, 'plugin', 'SigLink', 'bin', 'x86', 'Release', 'SigLink.dll'))
     ap.add_argument('--plugin-version', help='default: <Version> of plugin/SigLink/SigLink.csproj')
     ap.add_argument('--skip-fw-build', action='store_true', help='reuse fw/build-<chip> as is')
+    ap.add_argument('--packages-from', metavar='DIR',
+                    help='publish the zips found in DIR (e.g. the assets of the GitHub release) instead of the '
+                         'freshly built ones, so a site-only change keeps the released files byte-identical; '
+                         'their manifest must match this build')
     args = ap.parse_args()
 
     cfg = json.loads(read(os.path.join(REL, 'release.json')))
@@ -360,7 +384,7 @@ def main():
         write(os.path.join(stage, 'README.txt'), fill(readme_t, values, {}), crlf=True, encoding='ascii')
         for lang in LANGS:
             offline = dict(frags[lang], DOWNLOAD='', PKG_CARD=T[lang]['card_off'],
-                           LANG_SWITCH=lang_switch(lang, chip, False))
+                           LANG_SWITCH=nav_top(lang, chip, False))
             write(os.path.join(stage, OFFLINE_NAME[lang]), fill(templates[lang], values, offline))
 
         sums = []
@@ -375,12 +399,23 @@ def main():
 
         zip_path = os.path.join(SITE, 'download', name + '.zip')
         zip_dir(stage, zip_path)
+        if args.packages_from:
+            released = os.path.join(args.packages_from, name + '.zip')
+            if not os.path.exists(released):
+                sys.exit('--packages-from: %s missing' % released)
+            with zipfile.ZipFile(released) as zf:
+                m = json.loads(zf.read(name + '/manifest.json'))
+            keys = ('release', 'chip', 'pluginVersion', 'firmwareVersion', 'firmwareFile')
+            if any(m.get(k) != manifest[k] for k in keys):
+                sys.exit('--packages-from: %s does not match this build (%s)' % (released, {k: m.get(k) for k in keys}))
+            shutil.copy2(released, zip_path)
+            print('   using the released %s' % released)
         info = dict(b, zipName=name + '.zip', zipSize=os.path.getsize(zip_path), zipSha256=sha256(zip_path),
                     pluginVersion=plugin_version, firmwareVersion=fw_version,
                     sigmaStudioVersion=cfg['sigmaStudioVersion'])
         for lang in LANGS:
             web = dict(frags[lang], DOWNLOAD=download_block(info, lang), PKG_CARD=T[lang]['card_web'],
-                       LANG_SWITCH=lang_switch(lang, chip, True))
+                       LANG_SWITCH=nav_top(lang, chip, True))
             write(os.path.join(SITE, WEB_DIR[lang], chip + '.html'), web_page(fill(templates[lang], values, web), lang))
         built.append(info)
         print('   %s  %s  %s' % (info['zipName'], mb(info['zipSize']), info['zipSha256']))
