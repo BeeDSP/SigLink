@@ -1,7 +1,10 @@
 {
   "release": "0.4.0",
   "sigmaStudioVersion": "4.7",
-  "boards": ["esp32c3", "esp32s2"],
+  "boards": [
+    "esp32c3",
+    "esp32s2"
+  ],
   "site": {
     "url": "https://siglink.pages.dev",
     "cloudflarePagesProject": "siglink"
@@ -11,5 +14,8 @@
     "zip": "esptool-v4.14.0-windows-amd64.zip",
     "url": "https://github.com/espressif/esptool/releases/download/v4.14.0/esptool-v4.14.0-windows-amd64.zip",
     "sha256": "de9f26e5de5b8e0ed59ce5477d1c1dc2216b4388929aefcfc5f8b127ac38fb22"
+  },
+  "github": {
+    "repo": "BeeDSP/SigLink"
   }
 }

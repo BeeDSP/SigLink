@@ -6,8 +6,12 @@
       esp32c3.html, esp32s2.html       online guide, with the download button
       en/...                           the same pages in English
       guide/*.png                      screenshots shared by every guide
-      download/SigLink-<rel>-<chip>.zip
-      _headers                         Cloudflare Pages: zips download as attachments
+      _redirects                       old /download/<zip> URLs -> the GitHub release
+    dist/release-assets/SigLink-<rel>-<chip>.zip   attach these to the GitHub release v<rel>
+
+The site does not host the zips: every download button points at the GitHub release asset
+(https://github.com/<repo>/releases/download/v<rel>/<zip>), so create that release before
+(or right after) deploying.
 
 Each zip holds SigLink-<rel>-<chip>/: install.bat, uninstall.bat, tools/siglink-setup.ps1,
 tools/esptool/ (pinned, SHA-256 checked), plugin/SigLink.dll, firmware/*.bin (bootloader +
@@ -29,6 +33,8 @@ Usage:
   python release/build_site.py --plugin-dll path/to/SigLink.dll
   python release/build_site.py --plugin-dll ... --skip-fw-build      # reuse fw/build-<chip>
   python release/build_site.py ... --packages-from DIR               # site-only change: keep released zips
+GitHub release (assets = dist/release-assets/*.zip):
+  gh release create v<rel> --repo BeeDSP/SigLink --title "SigLink <rel>" --notes-file NOTES dist/release-assets/*.zip
 Deploy (Cloudflare Pages; run from dist/ so dist/functions/_middleware.js, the language
 detection, is deployed with the site):
   cd dist && wrangler pages deploy site --project-name siglink --branch main
@@ -148,7 +154,7 @@ LANGS = ['vi', 'en']
 TEMPLATE = {'vi': os.path.join(REL, 'package', 'index.html'), 'en': os.path.join(REL, 'i18n', 'en', 'index.html')}
 OFFLINE_NAME = {'vi': 'index.html', 'en': 'index.en.html'}
 WEB_DIR = {'vi': '', 'en': 'en'}           # site subfolder
-UP = {'vi': '', 'en': '../'}               # from a page back to the site root (guide/, download/)
+UP = {'vi': '', 'en': '../'}               # from a page back to the site root (guide/)
 
 T = {
     'vi': {
@@ -231,9 +237,8 @@ def mb(n):
 
 def download_block(b, lang):
     t = T[lang]
-    up = UP[lang]
     return f'''<div class="note tip" id="get"><strong>{html.escape(t["get"].format(board=b["board"]))}</strong>
-  <p><a class="btn-dl" href="{up}download/{b["zipName"]}" download>{t["dl"].format(zip=b["zipName"])}</a> ({mb(b["zipSize"])})<br>
+  <p><a class="btn-dl" href="{b["zipUrl"]}">{t["dl"].format(zip=b["zipName"])}</a> ({mb(b["zipSize"])})<br>
   {t["req"].format(plugin=b["pluginVersion"], fw=b["firmwareVersion"], ss=b["sigmaStudioVersion"])}<br>
   {t["extract"]}<br>
   <span style="font-size:13px;color:var(--muted)">SHA-256: <code style="word-break:break-all">{b["zipSha256"]}</code></span></p>
@@ -244,7 +249,6 @@ def download_block(b, lang):
 
 def landing(cfg, boards, lang):
     t = T[lang]
-    up = UP[lang]
     cards = []
     for b in boards:
         bl = board_info(b['chip'], lang)
@@ -252,7 +256,7 @@ def landing(cfg, boards, lang):
     <h2>{html.escape(b["board"])}</h2>
     <p>{html.escape(bl["summary"])}</p>
     <p><a class="btn" href="{b["chip"]}.html">{t["guide"]}</a>
-       <a class="btn alt" href="{up}download/{b["zipName"]}" download>{t["download"].format(size=mb(b["zipSize"]))}</a></p>
+       <a class="btn alt" href="{b["zipUrl"]}">{t["download"].format(size=mb(b["zipSize"]))}</a></p>
     <p class="meta">{b["zipName"]} · plugin {b["pluginVersion"]} · firmware {b["firmwareVersion"]}<br>SHA-256 <code>{b["zipSha256"]}</code></p>
   </div>''')
     return f'''<!DOCTYPE html>
@@ -260,9 +264,9 @@ def landing(cfg, boards, lang):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{FAVICON}
 <title>{t["title"].format(rel=cfg["release"])}</title>
-<link rel="alternate" hreflang="vi" href="{cfg["site"]["url"]}/">
-<link rel="alternate" hreflang="en" href="{cfg["site"]["url"]}/en/">
+{social_meta(cfg, lang, '', t["title"].format(rel=cfg["release"]), DESC[lang][''])}
 <style>
   :root {{ --bg:#fbfbfc; --fg:#1d2127; --muted:#5d6672; --line:#e3e6ea; --card:#fff; --accent:#1f6feb; }}
   @media (prefers-color-scheme: dark) {{ :root {{ --bg:#15171a; --fg:#e6e8eb; --muted:#9aa3ad; --line:#2b3036; --card:#1c1f23; --accent:#5b9dff; }} }}
@@ -299,8 +303,65 @@ def landing(cfg, boards, lang):
 '''
 
 
-def web_page(text, lang):
-    """A guide page in a site subfolder: point its images back at the shared guide/ folder."""
+FAVICON = '<link rel="icon" type="image/x-icon" href="/favicon.ico">'
+
+# Link previews (Facebook, X, Zalo, Slack...): release/og/og-<lang>.png, rendered by release/og/render.py
+DESC = {
+    'vi': {'': 'Nạp và tinh chỉnh ADAU1701 từ SigmaStudio qua một board ESP32-C3 hoặc ESP32-S2 cắm USB, '
+               'thay cho mạch nạp USBi. Bộ cài miễn phí, hướng dẫn từng bước.',
+           'board': 'Hướng dẫn từng bước cho {board}: nối 5 dây sang ADAU1701, chạy install.bat để cài plugin '
+                    'SigmaStudio và nạp firmware, rồi Link-Compile-Download, Readback, ghi EEPROM self-boot.'},
+    'en': {'': 'Program and tune an ADAU1701 from SigmaStudio through a USB ESP32-C3 or ESP32-S2 board, '
+               'instead of a USBi programmer. Free installer, step-by-step guide.',
+           'board': 'Step-by-step guide for the {board}: wire 5 wires to the ADAU1701, run install.bat to install '
+                    'the SigmaStudio plugin and flash the firmware, then Link-Compile-Download, Readback, self-boot EEPROM.'},
+}
+OG_LOCALE = {'vi': 'vi_VN', 'en': 'en_US'}
+OG_ALT = {'vi': 'SigLink: nạp ADAU1701 từ SigmaStudio qua board ESP32 cắm USB',
+          'en': 'SigLink: program the ADAU1701 from SigmaStudio through a USB ESP32 board'}
+
+
+def page_url(cfg, lang, page):
+    return cfg['site']['url'] + ('/en/' if lang == 'en' else '/') + page
+
+
+def social_meta(cfg, lang, page, title, desc):
+    """description, canonical + hreflang, Open Graph and X (Twitter) card tags."""
+    e = lambda v: html.escape(v, quote=True)
+    img = '%s/og/og-%s.png' % (cfg['site']['url'], lang)
+    other = 'en' if lang == 'vi' else 'vi'
+    return '\n'.join([
+        '<meta name="description" content="%s">' % e(desc),
+        '<link rel="canonical" href="%s">' % page_url(cfg, lang, page),
+        '<link rel="alternate" hreflang="vi" href="%s">' % page_url(cfg, 'vi', page),
+        '<link rel="alternate" hreflang="en" href="%s">' % page_url(cfg, 'en', page),
+        '<link rel="alternate" hreflang="x-default" href="%s">' % page_url(cfg, 'vi', page),
+        '<meta property="og:type" content="website">',
+        '<meta property="og:site_name" content="SigLink">',
+        '<meta property="og:title" content="%s">' % e(title),
+        '<meta property="og:description" content="%s">' % e(desc),
+        '<meta property="og:url" content="%s">' % page_url(cfg, lang, page),
+        '<meta property="og:image" content="%s">' % img,
+        '<meta property="og:image:type" content="image/png">',
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
+        '<meta property="og:image:alt" content="%s">' % e(OG_ALT[lang]),
+        '<meta property="og:locale" content="%s">' % OG_LOCALE[lang],
+        '<meta property="og:locale:alternate" content="%s">' % OG_LOCALE[other],
+        '<meta name="twitter:card" content="summary_large_image">',
+        '<meta name="twitter:title" content="%s">' % e(title),
+        '<meta name="twitter:description" content="%s">' % e(desc),
+        '<meta name="twitter:image" content="%s">' % img,
+        '<meta name="twitter:image:alt" content="%s">' % e(OG_ALT[lang]),
+    ])
+
+
+def web_page(text, lang, cfg, page, board):
+    """A guide page on the site: favicon (the plugin's icon), link-preview tags, and from a
+    site subfolder point its images back at the shared guide/ folder."""
+    title = html.unescape(re.search(r'<title>(.*?)</title>', text).group(1))
+    meta = social_meta(cfg, lang, page, title, DESC[lang]['board'].format(board=board))
+    text = text.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + FAVICON + '\n' + meta, 1)
     return text.replace('src="guide/', 'src="%sguide/' % UP[lang])
 
 
@@ -339,8 +400,17 @@ def main():
     esptool_dir = get_esptool(et)
     if os.path.exists(SITE):
         shutil.rmtree(SITE)
-    os.makedirs(os.path.join(SITE, 'download'))
+    assets = os.path.join(DIST, 'release-assets')
+    if os.path.exists(assets):
+        shutil.rmtree(assets)
+    os.makedirs(assets)
+    repo = cfg['github']['repo']
+    tag = 'v' + release
     shutil.copytree(os.path.join(REL, 'package', 'guide'), os.path.join(SITE, 'guide'))
+    shutil.copy2(os.path.join(REPO, 'plugin', 'SigLink', 'SigLink_16.ico'), os.path.join(SITE, 'favicon.ico'))
+    os.makedirs(os.path.join(SITE, 'og'))
+    for lang in LANGS:
+        shutil.copy2(os.path.join(REL, 'og', 'og-%s.png' % lang), os.path.join(SITE, 'og'))
 
     templates = {lang: read(TEMPLATE[lang]) for lang in LANGS}
     os.makedirs(os.path.join(SITE, WEB_DIR['en']), exist_ok=True)
@@ -397,7 +467,7 @@ def main():
                     sums.append('%s *%s' % (sha256(full), rel))
         write(os.path.join(stage, 'SHA256SUMS.txt'), '\n'.join(sums) + '\n', crlf=True, encoding='ascii')
 
-        zip_path = os.path.join(SITE, 'download', name + '.zip')
+        zip_path = os.path.join(assets, name + '.zip')
         zip_dir(stage, zip_path)
         if args.packages_from:
             released = os.path.join(args.packages_from, name + '.zip')
@@ -410,22 +480,26 @@ def main():
                 sys.exit('--packages-from: %s does not match this build (%s)' % (released, {k: m.get(k) for k in keys}))
             shutil.copy2(released, zip_path)
             print('   using the released %s' % released)
-        info = dict(b, zipName=name + '.zip', zipSize=os.path.getsize(zip_path), zipSha256=sha256(zip_path),
+        info = dict(b, zipName=name + '.zip', zipUrl='https://github.com/%s/releases/download/%s/%s.zip' % (repo, tag, name),
+                    zipSize=os.path.getsize(zip_path), zipSha256=sha256(zip_path),
                     pluginVersion=plugin_version, firmwareVersion=fw_version,
                     sigmaStudioVersion=cfg['sigmaStudioVersion'])
         for lang in LANGS:
             web = dict(frags[lang], DOWNLOAD=download_block(info, lang), PKG_CARD=T[lang]['card_web'],
                        LANG_SWITCH=nav_top(lang, chip, True))
-            write(os.path.join(SITE, WEB_DIR[lang], chip + '.html'), web_page(fill(templates[lang], values, web), lang))
+            write(os.path.join(SITE, WEB_DIR[lang], chip + '.html'), web_page(fill(templates[lang], values, web), lang, cfg, chip, b['board']))
         built.append(info)
         print('   %s  %s  %s' % (info['zipName'], mb(info['zipSize']), info['zipSha256']))
 
     for lang in LANGS:
         write(os.path.join(SITE, WEB_DIR[lang], 'index.html'), landing(cfg, built, lang))
     shutil.copytree(os.path.join(REL, 'functions'), os.path.join(DIST, 'functions'), dirs_exist_ok=True)
-    write(os.path.join(SITE, '_headers'),
-          '/download/*\n  Content-Disposition: attachment\n  Cache-Control: public, max-age=300\n')
+    # The first deployments hosted the zips under /download/: keep those URLs working.
+    redirects = ['/download/%s %s 302' % (b['zipName'], b['zipUrl']) for b in built]
+    redirects.append('/download/* https://github.com/%s/releases 302' % repo)
+    write(os.path.join(SITE, '_redirects'), '\n'.join(redirects) + '\n')
     step('site ready: %s' % SITE)
+    print('release assets (GitHub release %s of %s): %s' % (tag, repo, assets))
     print('deploy (from dist/, so Pages picks up dist/functions/ = the language middleware):')
     print('  cd dist && wrangler pages deploy site --project-name %s --branch main'
           % cfg['site']['cloudflarePagesProject'])

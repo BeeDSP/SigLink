@@ -83,8 +83,15 @@ Inside an ESP-IDF environment (it builds both firmwares), with the Release|x86 p
 
 ```
 python release/build_site.py [--plugin-dll path\to\SigLink.dll] [--skip-fw-build]
+gh release create v<release> --repo BeeDSP/SigLink --title "SigLink <release>" --notes-file <notes.md> dist/release-assets/*.zip
 cd dist && wrangler pages deploy site --project-name siglink --branch main    # https://siglink.pages.dev
 ```
+
+The site does not host the packages: every download button links the GitHub release asset
+(`https://github.com/BeeDSP/SigLink/releases/download/v<release>/<zip>`), so publish the release
+before (or right with) the site. Old `/download/<zip>` URLs redirect there (`_redirects`).
+For a site-only change, keep the released files byte-identical:
+`gh release download v<release> --repo BeeDSP/SigLink --dir <D>` then `build_site.py ... --packages-from <D>`.
 
 Run the deploy from `dist/`: Pages then also deploys `dist/functions/_middleware.js` (copied from
 `release/functions/`), the language detection. Vietnamese pages sit at the root (`/`, `/esp32c3`,
@@ -95,7 +102,8 @@ pages are only switched by that cookie.
 
 `release/release.json` holds the release number, the boards, the site URL and the pinned esptool.
 Output `dist/site/`: `index.html` (pick a board), `esp32c3.html` / `esp32s2.html` (online guide with
-the download button, SHA-256), the same pages in English under `en/`, `guide/`, `download/SigLink-<release>-<chip>.zip` (≈ 11 MB each).
+the GitHub download button, SHA-256), the same pages in English under `en/`, `guide/`, `favicon.ico`
+(the plugin's icon), `og/` (link-preview images); packages in `dist/release-assets/SigLink-<release>-<chip>.zip` (≈ 11 MB each).
 The guide is one template per language (`release/package/index.html` Vietnamese,
 `release/i18n/en/index.html` English) plus per-board fragments (`release/boards/<chip>/*.html`,
 `board.json`; English in `release/boards/<chip>/en/`); each zip carries both (`index.html`,

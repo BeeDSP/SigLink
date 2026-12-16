@@ -3,13 +3,16 @@
 // - ?lang=vi|en (the language links on every page): remember the choice in a cookie, go to
 //   that language's version of the page.
 // - A Vietnamese page without a remembered choice: browsers that do not prefer Vietnamese
-//   (Accept-Language) go to the English page. English pages are never switched automatically
+//   (Accept-Language) go to the English page. Not for bots (link previews, search engines). English pages are never switched automatically
 //   (someone sent that link on purpose), only by the cookie.
 // Downloads, images and anything else pass through untouched.
 // build_site.py copies this file to dist/functions/; deploy from dist/ (see README).
 
 const PAGES = ['', 'esp32c3', 'esp32s2'];          // page names, '' = the board picker
 const COOKIE = 'siglink_lang';
+// Link-preview and search bots get the page of the URL as is (a shared Vietnamese link must
+// preview in Vietnamese even though Facebook's / X's crawlers send English Accept-Language).
+const BOTS = /bot|crawl|spider|slurp|facebookexternalhit|facebot|twitterbot|linkedinbot|slackbot|discordbot|telegrambot|whatsapp|zalo|skypeuripreview|embedly|preview/i;
 
 function pageOf(path) {
   // -> { lang, page } for a guide/landing URL, null otherwise
@@ -73,7 +76,8 @@ export async function onRequest(context) {
 
   const chosen = getCookie(request, COOKIE);
   if (chosen && chosen !== at.lang) return redirect(urlFor(chosen, at.page));
-  if (!chosen && at.lang === 'vi' && !prefersVietnamese(request.headers.get('Accept-Language'))) {
+  const bot = BOTS.test(request.headers.get('User-Agent') || '');
+  if (!chosen && !bot && at.lang === 'vi' && !prefersVietnamese(request.headers.get('Accept-Language'))) {
     return redirect(urlFor('en', at.page));
   }
 
