@@ -2,6 +2,5 @@
   "chip": "esp32s2",
   "chipName": "ESP32-S2",
   "board": "ESP32-S2 Mini",
-  "summary": "Wemos/Lolin S2 Mini: USB-C, 2×16 chân. Dây: GPIO35 SDA, GPIO33 SCL, GPIO18 WP, GPIO16 RST, GND (5 lỗ liền nhau).",
   "wiring": "GPIO35 -> SD   GPIO33 -> SC   GPIO18 -> WP   GPIO16 -> R   GND -> G   (5 holes in a row, outer header)"
 }

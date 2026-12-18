@@ -6,7 +6,7 @@ const ZIP = (chip) => `https://github.com/BeeDSP/SigLink/releases/download/v0.4.
 const SLUGS = ['start/requirements', 'guide/prepare', 'guide/wiring', 'guide/install', 'guide/sigmastudio',
   'guide/reset-restore', 'guide/troubleshooting', 'guide/uninstall'];
 
-// Section headings (numbers included) copied from release/i18n/{en,th}/index.html.
+// Section headings (numbers included) migrated from the former English/Thai offline guide.
 const LOCALES = {
   en: {
     headings: {

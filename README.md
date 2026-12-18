@@ -76,16 +76,22 @@ Buttons on the block:
 
 Log: `%LOCALAPPDATA%\SigLink\log.txt`. The first call of each kind dumps the full Package list (used to answer Q2–Q7).
 
-## Release: install packages + download site (for users)
+## Release: install packages + site (for users)
 
 Inside an ESP-IDF environment (it builds both firmwares), with the Release|x86 plugin built
-(`dotnet build plugin/SigLink/SigLink.csproj -c Release -p:Platform=x86`, Windows):
+(`dotnet build plugin/SigLink/SigLink.csproj -c Release -p:Platform=x86`, Windows) and Node.js installed:
 
 ```
-python release/build_site.py [--plugin-dll path\to\SigLink.dll] [--skip-fw-build]
+python release/build_site.py [--plugin-dll path\to\SigLink.dll] [--skip-fw-build] [--packages-from DIR] [--skip-site]
 gh release create v<release> --repo BeeDSP/SigLink --title "SigLink <release>" --notes-file <notes.md> dist/release-assets/*.zip
-cd dist && wrangler pages deploy site --project-name siglink --branch main    # https://siglink.pages.dev
+cd site && npx wrangler pages deploy dist --project-name siglink --branch main    # https://siglink.pages.dev
 ```
+
+`build_site.py` builds the packages (`dist/release-assets/SigLink-<release>-<chip>.zip`, about 11 MB each),
+writes `site/src/data/release.json` (release number, versions, zip size and SHA-256; not committed), runs
+`npm run build` in `site/` (`npm ci` first when `site/node_modules` is missing) and writes
+`site/dist/_redirects`. `--skip-site` builds the packages only. `release/release.json` holds the release
+number, the boards, the site URL and the pinned esptool; `release/boards/<chip>/board.json` the board name and wiring.
 
 The site does not host the packages: every download button links the GitHub release asset
 (`https://github.com/BeeDSP/SigLink/releases/download/v<release>/<zip>`), so publish the release
@@ -93,27 +99,42 @@ before (or right with) the site. Old `/download/<zip>` URLs redirect there (`_re
 For a site-only change, keep the released files byte-identical:
 `gh release download v<release> --repo BeeDSP/SigLink --dir <D>` then `build_site.py ... --packages-from <D>`.
 
-Run the deploy from `dist/`: Pages then also deploys `dist/functions/_middleware.js` (copied from
-`release/functions/`), the language detection. Vietnamese pages sit at the root (`/`, `/esp32c3`,
-`/esp32s2`), English ones under `/en/`, Thai ones under `/th/`. A Vietnamese page redirects to the
-language the browser prefers most (`Accept-Language`; English if it lists none of the three); the
-language links (`?lang=vi|en|th`) store the choice in a `siglink_lang` cookie, which wins over the
-header. English and Thai pages are only switched by that cookie.
+### The site (`site/`, Astro Starlight)
 
-`release/release.json` holds the release number, the boards, the site URL and the pinned esptool.
-Output `dist/site/`: `index.html` (pick a board), `esp32c3.html` / `esp32s2.html` (online guide with
-the GitHub download button, SHA-256), the same pages under `en/` and `th/`, `guide/`, `favicon.ico`
-(the plugin's icon), `og/` (link-preview images); packages in `dist/release-assets/SigLink-<release>-<chip>.zip` (≈ 11 MB each).
-The guide is one template per language (`release/package/index.html` Vietnamese,
-`release/i18n/<lang>/index.html` English and Thai) plus per-board fragments (`release/boards/<chip>/*.html`,
-`board.json`; translations in `release/boards/<chip>/<lang>/`). Each zip carries the Vietnamese and
-English guides (`index.html`, `index.en.html`); Thai is on the site only; the same `siglink-setup.ps1` reads the chip from
-`manifest.json`. Each zip:
+```
+site/src/content/docs/        Vietnamese pages (default, URL /); en/ and th/ hold the translations
+site/src/content/i18n/        UI strings per language (Starlight + our own keys)
+site/src/components/          landing, download buttons, install console sample...
+site/public/                  guide/ screenshots, og/ link-preview images, favicon
+site/functions/_middleware.js language redirect (Cloudflare Pages Functions)
+```
+
+Pages (same slug in every language): `index` (landing), `start/requirements`, `guide/*`, `wiki/wine`.
+Adding a page: create the MDX file in `site/src/content/docs/` and the same path under `en/` and `th/`
+(a missing Thai page falls back to Vietnamese), add it to the sidebar in `site/astro.config.mjs` and its
+title to the i18n strings, then run `npm run check-i18n` (lists pages missing in a language).
+
+```
+cd site && npm ci && npm run dev          # local preview (sample release data)
+cd site && npm run build:sample && npm test   # build with sample data and run the tests
+```
+
+Deploy from `site/` (`npx wrangler pages deploy dist ...` as above): Pages then also deploys
+`site/functions/_middleware.js`, the language detection. Vietnamese pages sit at the root, English ones
+under `/en/`, Thai ones under `/th/`. A Vietnamese page redirects to the language the browser prefers
+most (`Accept-Language`; English if it lists none of the three); the language links (`?lang=vi|en|th`)
+store the choice in a `siglink_lang` cookie, which wins over the header. English and Thai pages are only
+switched by that cookie. Link-preview bots are never redirected.
+
+Note: `pagefind` is pinned to 1.5.2 through `overrides` in `site/package.json`. Version 1.6.0 crashes
+(SIGILL) on CPUs without AVX2, and the build then silently skips the search index.
+
+The same `siglink-setup.ps1` reads the chip from `manifest.json`. Each zip:
 
 | In the zip | |
 |---|---|
 | `install.bat` | (1) installs/replaces the plugin: copies `SigLink.dll` to `%LOCALAPPDATA%\SigLink\plugin`, removes the downloaded-file mark (.NET won't load a marked DLL), registers it in `addins.xml` (replaces any existing `SigLink.dll` entry, backup `addins.xml.siglink-backup`); (2) finds the board by VID/PID, flashes the firmware with the bundled `esptool.exe` (S2: switches it to the ROM download mode and follows it to its new COM port, or asks for the 0+RST buttons on a blank board), waits for it, checks HELLO + ADAU1701 (0x34) + EEPROM (0x50). Options: `-PluginOnly`, `-FirmwareOnly`, `-Port COMx`, `-Force` |
-| `index.html`, `guide/` | step-by-step user guide (Vietnamese, images in `guide/`), offline copy of the online one: board, SigmaStudio install, wiring, install.bat, first project, Backup, Write Program |
+| `README.txt` | what is in the package, and the links to the online guide (English / Vietnamese / Thai) |
 | `uninstall.bat` | removes the plugin registration and DLL (firmware untouched) |
 | `plugin/`, `firmware/` | `SigLink.dll` (Release x86), merged firmware image for offset 0x0 |
 | `tools/esptool/` | Espressif's standalone esptool (pinned version + SHA-256 in the build script, GPLv2 license and source link included): **no Python or ESP-IDF needed** |

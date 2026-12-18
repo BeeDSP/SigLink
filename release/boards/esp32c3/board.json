@@ -2,6 +2,5 @@
   "chip": "esp32c3",
   "chipName": "ESP32-C3",
   "board": "ESP32-C3 SuperMini",
-  "summary": "ESP32-C3 SuperMini: USB-C, 16 chân. Dây: GPIO5 SDA, GPIO6 SCL, GPIO7 WP, GPIO8 RST, G.",
   "wiring": "GPIO5 -> SD   GPIO6 -> SC   GPIO7 -> WP   GPIO8 -> R   G -> G"
 }

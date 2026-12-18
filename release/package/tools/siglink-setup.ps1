@@ -487,7 +487,7 @@ try {
         if (-not $FirmwareOnly) { Install-Plugin }
         if (-not $PluginOnly) { Install-Firmware }
         Write-Host ''
-        Say 'Done. Next: open index.en.html (English) or index.html (Vietnamese) in this folder, step 6 onwards.' 'White'
+        Say 'Done. Next: follow the guide from "Add ADAU1701 and SigLink": https://siglink.pages.dev/en/guide/sigmastudio/' 'White'
         Say 'In SigmaStudio: Hardware Configuration > Tree ToolBox > Communication Channels >' 'White'
         Say '"SigLink (ESP32-C3 USB)" (the same channel for every board), then wire it to the ADAU1701 block.' 'White'
     }
