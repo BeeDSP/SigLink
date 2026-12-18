@@ -126,6 +126,7 @@ Retrying a NACK once is worth it: it covers the brief window after an ADAU reset
 ## 7. Device detection (plugin)
 
 1. Every **1 s**, while not connected: list COM ports whose PnP ID contains `VID_303A&PID_1001` (WMI `Win32_PnPEntity`, `PNPDeviceID LIKE 'USB\\VID_303A&PID_1001%'`, take `COMx` from `Name`). If WMI fails, fall back to `SerialPort.GetPortNames()` and try each port.
+   - **Under Wine** (Linux/macOS; detected by `ntdll!wine_get_version`, see `WineHost.cs`): skip WMI, whose Wine implementation has no USB PnP tree and returns an empty result instead of failing, and try every port from `SerialPort.GetPortNames()`. Wine's mountmgr maps `/dev/ttyACM*` (Linux) to `COMx` and lists them in `HKLM\HARDWARE\DEVICEMAP\SERIALCOMM`; a fixed mapping can be set in `HKLM\Software\Wine\Ports` (`"COM5"="/dev/ttyACM0"`) or with a `dosdevices/comN` symlink.
 2. For each candidate:
    - Open with `DtrEnable = false`, `RtsEnable = false`, `ReadTimeout = 300`.
    - `DiscardInBuffer()`.

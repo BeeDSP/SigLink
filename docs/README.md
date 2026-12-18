@@ -46,6 +46,7 @@ Expected result: **Link-Compile-Download**, live tuning (sliders, safeload) and 
 | [01-sigmastudio-plugin.md](01-sigmastudio-plugin.md) | How SigmaStudio loads and calls the plugin; the meaning of `Package`; how each call maps to L2 operations | Plugin author (C#) |
 | [02-link-protocol.md](02-link-protocol.md) | USB framing, commands, error codes, timeouts, resync, device detection, test vectors | Both plugin and firmware |
 | [03-adau1701-i2c.md](03-adau1701-i2c.md) | I2C transactions, the parts of the ADAU1701 memory map that matter, safeload / readback / download sequences, firmware requirements | Firmware author (C3) + plugin (sequences) |
+| [04-wine.md](04-wine.md) | Running SigmaStudio + SigLink under Wine (Linux/macOS): Wine detection in the plugin, building on Linux, COM port mapping, test checklist | Plugin author + testers |
 
 ## 3. Approaches considered and the choice
 

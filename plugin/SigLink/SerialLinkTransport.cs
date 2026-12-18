@@ -231,6 +231,14 @@ namespace SigLink
 
         private static List<string> FindCandidatePorts()
         {
+            if (WineHost.IsWine)
+            {
+                // Wine's WMI has no USB PnP tree: the VID/PID query returns nothing instead of
+                // throwing. COM ports come from Wine's mountmgr (ttyACM*/ttyUSB*/cu.*), so
+                // probe each with HELLO; the back-off keeps us off ports that don't answer.
+                Log.Once("wine", "transport: " + WineHost.Description + ", probing every COM port");
+                return SerialPort.GetPortNames().Distinct().ToList();
+            }
             try
             {
                 var list = new List<string>();
