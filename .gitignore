@@ -25,3 +25,7 @@ release/.cache/
 # per-target firmware builds; component manager lock (pinned in main/idf_component.yml)
 fw/build-*/
 fw/dependencies.lock
+site/node_modules/
+site/dist/
+site/.astro/
+site/src/data/release.json

@@ -1,0 +1,11 @@
+:root {
+  --sl-font: "Segoe UI", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
+  --sl-color-accent: #1f6feb;
+  --sl-color-accent-high: #1f6feb;
+  --sl-color-accent-low: #dbe8fd;
+}
+:root[data-theme='dark'] {
+  --sl-color-accent: #5b9dff;
+  --sl-color-accent-high: #5b9dff;
+  --sl-color-accent-low: #12264a;
+}

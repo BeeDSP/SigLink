@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Render the link-preview images release/og/og-<lang>.png (1200x630) from card.html.
+"""Render the link-preview images site/public/og/og-<lang>.png (1200x630) from card.html.
 
 Needs a headless Chromium: pass --chrome PATH or set CHROME (e.g. Playwright's
-chrome-headless-shell). The PNGs are committed; build_site.py copies them to the site.
+chrome-headless-shell). The PNGs are committed under site/public/og/.
 Run again after changing card.html or the texts below.
 """
 import argparse
@@ -53,7 +53,7 @@ def main():
         for k, v in t.items():
             html = html.replace('{%s}' % k, v)
         tmp = os.path.join(HERE, '_card-%s.html' % lang)
-        out = os.path.join(HERE, 'og-%s.png' % lang)
+        out = os.path.join(REPO, 'site', 'public', 'og', 'og-%s.png' % lang)
         io.open(tmp, 'w', encoding='utf-8').write(html)
         try:
             subprocess.run([chrome, '--headless', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',

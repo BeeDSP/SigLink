@@ -1,0 +1,31 @@
+{
+  "release": "0.4.0",
+  "sigmaStudioVersion": "4.7",
+  "repo": "https://github.com/BeeDSP/SigLink",
+  "boards": [
+    {
+      "chip": "esp32c3",
+      "chipName": "ESP32-C3",
+      "board": "ESP32-C3 SuperMini",
+      "wiring": "GPIO5 -> SD   GPIO6 -> SC   GPIO7 -> WP   GPIO8 -> R   G -> G",
+      "zipName": "SigLink-0.4.0-esp32c3.zip",
+      "zipUrl": "https://github.com/BeeDSP/SigLink/releases/download/v0.4.0/SigLink-0.4.0-esp32c3.zip",
+      "zipSize": 11056150,
+      "zipSha256": "7315fc26c12a02010ee5a5653b396748ebd3b3b1427563dbfd7a705a7c330746",
+      "pluginVersion": "0.3.0",
+      "firmwareVersion": "1.4"
+    },
+    {
+      "chip": "esp32s2",
+      "chipName": "ESP32-S2",
+      "board": "ESP32-S2 Mini",
+      "wiring": "GPIO35 -> SD   GPIO33 -> SC   GPIO18 -> WP   GPIO16 -> R   GND -> G   (5 holes in a row, outer header)",
+      "zipName": "SigLink-0.4.0-esp32s2.zip",
+      "zipUrl": "https://github.com/BeeDSP/SigLink/releases/download/v0.4.0/SigLink-0.4.0-esp32s2.zip",
+      "zipSize": 11080459,
+      "zipSha256": "754674b41a36cd8a9f21d02740c321d5f0d7a0a24e1124bbcb449f23bb2373a0",
+      "pluginVersion": "0.3.0",
+      "firmwareVersion": "1.4"
+    }
+  ]
+}
