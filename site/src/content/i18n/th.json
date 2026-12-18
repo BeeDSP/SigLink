@@ -1,5 +1,5 @@
 {
-  "siglink.footer": "ใช้งานภายใต้ใบอนุญาตของโครงการ",
+  "siglink.footer": "SigLink ใช้สัญญาอนุญาต PolyForm Noncommercial License 1.0.0: ใช้ฟรีสำหรับวัตถุประสงค์ที่ไม่ใช่เชิงพาณิชย์ การใช้เชิงพาณิชย์ต้องขออนุญาตจาก BeeDSP ผ่าน GitHub · SigmaStudio เป็นซอฟต์แวร์ของ Analog Devices ส่วน esptool เป็นของ Espressif Systems (GPLv2) และรวมอยู่ในตัวติดตั้งโดยไม่มีการแก้ไข ซอร์สโค้ด: <a href=\"https://github.com/BeeDSP/SigLink\">github.com/BeeDSP/SigLink</a>",
   "siglink.download.button": "ดาวน์โหลด",
   "siglink.download.size": "ขนาด",
   "siglink.download.sha256": "SHA-256",

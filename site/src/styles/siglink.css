@@ -9,3 +9,6 @@
   --sl-color-accent-high: #5b9dff;
   --sl-color-accent-low: #12264a;
 }
+
+.siglink-license { margin: 1.5rem 0 0; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+.siglink-license a { color: inherit; }

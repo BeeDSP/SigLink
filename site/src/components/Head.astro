@@ -1,0 +1,48 @@
+---
+// Starlight's head plus the link-preview tags of the old hand-built site. Starlight's own
+// og:type (article) and og:locale (bare "en") are replaced; everything else it already emits stays.
+const SITE = 'https://siglink.pages.dev';
+const LOCALE = { vi: 'vi_VN', en: 'en_US', th: 'th_TH' } as const;
+const OG_ALT = {
+  vi: 'SigLink: nạp ADAU1701 từ SigmaStudio qua board ESP32 cắm USB',
+  en: 'SigLink: program the ADAU1701 from SigmaStudio through a USB ESP32 board',
+  th: 'SigLink: โปรแกรม ADAU1701 จาก SigmaStudio ผ่านบอร์ด ESP32 ที่เสียบ USB',
+} as const;
+
+const route = Astro.locals.starlightRoute;
+const lang = (route.lang in LOCALE ? route.lang : 'vi') as keyof typeof LOCALE;
+const dropped = new Set(['og:type', 'og:locale']);
+const head = route.head.filter(({ tag, attrs }) => !(tag === 'meta' && dropped.has(String(attrs?.property))));
+const has = (key: string) =>
+  head.some(({ tag, attrs }) => tag === 'meta' && (attrs?.property === key || attrs?.name === key));
+const desc = head.find(({ tag, attrs }) => tag === 'meta' && attrs?.name === 'description')?.attrs?.content;
+const title = head.find(({ tag, attrs }) => tag === 'meta' && attrs?.property === 'og:title')?.attrs?.content;
+const img = `${SITE}/og/og-${lang}.png`;
+
+const meta: { property?: string; name?: string; content: string }[] = [
+  { property: 'og:type', content: 'website' },
+  { property: 'og:image', content: img },
+  { property: 'og:image:type', content: 'image/png' },
+  { property: 'og:image:width', content: '1200' },
+  { property: 'og:image:height', content: '630' },
+  { property: 'og:image:alt', content: OG_ALT[lang] },
+  { property: 'og:locale', content: LOCALE[lang] },
+  ...(Object.keys(LOCALE) as (keyof typeof LOCALE)[])
+    .filter((x) => x !== lang)
+    .map((x) => ({ property: 'og:locale:alternate', content: LOCALE[x] })),
+  { name: 'twitter:image', content: img },
+  { name: 'twitter:image:alt', content: OG_ALT[lang] },
+  ...(title ? [{ name: 'twitter:title', content: String(title) }] : []),
+  ...(desc
+    ? [
+        { property: 'og:description', content: String(desc) },
+        { name: 'twitter:description', content: String(desc) },
+      ]
+    : []),
+];
+---
+
+{head.map(({ tag: Tag, attrs, content }) => (
+	<Tag {...attrs} set:html={content} />
+))}
+{meta.filter((m) => !has((m.property ?? m.name)!) || m.property === 'og:locale:alternate').map((m) => <meta {...m} />)}

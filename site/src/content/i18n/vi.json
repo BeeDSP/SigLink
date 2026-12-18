@@ -1,5 +1,5 @@
 {
-  "siglink.footer": "Bản quyền theo giấy phép của dự án.",
+  "siglink.footer": "SigLink dùng giấy phép PolyForm Noncommercial 1.0.0: miễn phí cho mục đích phi thương mại; dùng thương mại cần xin phép BeeDSP qua GitHub. SigmaStudio là phần mềm của Analog Devices. esptool của Espressif Systems (GPLv2), đóng gói nguyên bản trong bộ cài. Mã nguồn: <a href=\"https://github.com/BeeDSP/SigLink\">github.com/BeeDSP/SigLink</a>.",
   "siglink.download.button": "Tải về",
   "siglink.download.size": "Dung lượng",
   "siglink.download.sha256": "SHA-256",

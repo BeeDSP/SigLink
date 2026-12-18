@@ -14,6 +14,11 @@ export default defineConfig({
         th: { label: 'ไทย', lang: 'th' },
       },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/BeeDSP/SigLink' }],
+      components: {
+        Head: './src/components/Head.astro',
+        Footer: './src/components/Footer.astro',
+        LanguageSelect: './src/components/LanguageSelect.astro',
+      },
       customCss: ['./src/styles/siglink.css'],
       sidebar: [
         {

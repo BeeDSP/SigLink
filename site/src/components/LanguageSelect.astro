@@ -1,0 +1,35 @@
+---
+// Plain links ("Tiếng Việt · English · ไทย") to the same page in each language; ?lang= makes the
+// edge middleware remember the choice. Works without JS. The current language is not a link.
+import config from 'virtual:starlight/user-config';
+
+const current = Astro.locals.starlightRoute.locale ?? 'root';
+const prefixes = Object.keys(config.locales ?? {}).filter((c) => c !== 'root');
+const rest = Astro.url.pathname.replace(new RegExp(`^/(${prefixes.join('|')})(?=/|$)`), '') || '/';
+const links = Object.entries(config.locales ?? {}).map(([code, l]) => ({
+  code,
+  label: l!.label,
+  lang: l!.lang ?? code,
+  href: `${code === 'root' ? '' : '/' + code}${rest}?lang=${l!.lang ?? code}`.replace(/^$/, '/'),
+}));
+---
+
+{config.isMultilingual && (
+	<nav class="siglink-lang" aria-label={Astro.locals.t('languageSelect.accessibleLabel')}>
+		{links.map((l, i) => (
+			<>
+				{i > 0 && ' · '}
+				{l.code === current
+					? <span aria-current="true">{l.label}</span>
+					: <a href={l.href} hreflang={l.lang} lang={l.lang}>{l.label}</a>}
+			</>
+		))}
+	</nav>
+)}
+
+<style>
+	.siglink-lang { font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); white-space: nowrap; }
+	.siglink-lang a { color: var(--sl-color-text-accent); text-decoration: none; }
+	.siglink-lang a:hover { text-decoration: underline; }
+	.siglink-lang span { color: var(--sl-color-white); font-weight: 600; }
+</style>

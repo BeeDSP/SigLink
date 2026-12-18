@@ -1,0 +1,6 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+---
+
+<Default><slot /></Default>
+<p class="siglink-license" set:html={Astro.locals.t('siglink.footer')} />
