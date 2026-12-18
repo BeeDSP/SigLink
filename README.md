@@ -99,6 +99,21 @@ before (or right with) the site. Old `/download/<zip>` URLs redirect there (`_re
 For a site-only change, keep the released files byte-identical:
 `gh release download v<release> --repo BeeDSP/SigLink --dir <D>` then `build_site.py ... --packages-from <D>`.
 
+Every package is the same except for the firmware and `manifest.json` (chip, board, versions); `siglink-setup.ps1` reads the chip from the manifest. Each zip:
+
+| In the zip | |
+|---|---|
+| `install.bat` | (1) installs/replaces the plugin: copies `SigLink.dll` to `%LOCALAPPDATA%\SigLink\plugin`, removes the downloaded-file mark (.NET won't load a marked DLL), registers it in `addins.xml` (replaces any existing `SigLink.dll` entry, backup `addins.xml.siglink-backup`); (2) finds the board by VID/PID, flashes the firmware with the bundled `esptool.exe` (S2: switches it to the ROM download mode and follows it to its new COM port, or asks for the 0+RST buttons on a blank board), waits for it, checks HELLO + ADAU1701 (0x34) + EEPROM (0x50). Options: `-PluginOnly`, `-FirmwareOnly`, `-Port COMx`, `-Force` |
+| `README.txt` | what is in the package, and the links to the online guide (English / Vietnamese / Thai) |
+| `uninstall.bat` | removes the plugin registration and DLL (firmware untouched) |
+| `plugin/`, `firmware/` | `SigLink.dll` (Release x86), merged firmware image for offset 0x0 |
+| `tools/esptool/` | Espressif's standalone esptool (pinned version + SHA-256 in the build script, GPLv2 license and source link included): **no Python or ESP-IDF needed** |
+| `manifest.json`, `SHA256SUMS.txt` | chip, board, versions; payload check done by the setup |
+
+User prerequisites: SigmaStudio 4.7 installed and started once; the board plugged in and wired. The setup runs on the Windows PowerShell 5.1 that ships with Windows.
+
+Note for development: `install.bat` and `plugin/install.ps1` both own the `SigLink.dll` entry; run `pwsh plugin/install.ps1` to point SigmaStudio back at your build folder.
+
 ### The site (`site/`, Astro Starlight)
 
 ```
@@ -128,21 +143,6 @@ switched by that cookie. Link-preview bots are never redirected.
 
 Note: `pagefind` is pinned to 1.5.2 through `overrides` in `site/package.json`. Version 1.6.0 crashes
 (SIGILL) on CPUs without AVX2, and the build then silently skips the search index.
-
-The same `siglink-setup.ps1` reads the chip from `manifest.json`. Each zip:
-
-| In the zip | |
-|---|---|
-| `install.bat` | (1) installs/replaces the plugin: copies `SigLink.dll` to `%LOCALAPPDATA%\SigLink\plugin`, removes the downloaded-file mark (.NET won't load a marked DLL), registers it in `addins.xml` (replaces any existing `SigLink.dll` entry, backup `addins.xml.siglink-backup`); (2) finds the board by VID/PID, flashes the firmware with the bundled `esptool.exe` (S2: switches it to the ROM download mode and follows it to its new COM port, or asks for the 0+RST buttons on a blank board), waits for it, checks HELLO + ADAU1701 (0x34) + EEPROM (0x50). Options: `-PluginOnly`, `-FirmwareOnly`, `-Port COMx`, `-Force` |
-| `README.txt` | what is in the package, and the links to the online guide (English / Vietnamese / Thai) |
-| `uninstall.bat` | removes the plugin registration and DLL (firmware untouched) |
-| `plugin/`, `firmware/` | `SigLink.dll` (Release x86), merged firmware image for offset 0x0 |
-| `tools/esptool/` | Espressif's standalone esptool (pinned version + SHA-256 in the build script, GPLv2 license and source link included): **no Python or ESP-IDF needed** |
-| `manifest.json`, `SHA256SUMS.txt` | chip, board, versions; payload check done by the setup |
-
-User prerequisites: SigmaStudio 4.7 installed and started once; the board plugged in and wired. The setup runs on the Windows PowerShell 5.1 that ships with Windows.
-
-Note for development: `install.bat` and `plugin/install.ps1` both own the `SigLink.dll` entry; run `pwsh plugin/install.ps1` to point SigmaStudio back at your build folder.
 
 ## Bench tool
 
