@@ -4,7 +4,7 @@ A USBi replacement for **ADI SigmaStudio** + **ADAU1701**:
 a SigmaStudio channel plugin (C#) ↔ USB-CDC ↔ **ESP32-C3** or **ESP32-S2** ↔ I2C ↔ ADAU1701.
 
 **Homepage, downloads and user guides: [https://siglink.pages.dev/](https://siglink.pages.dev/)**
-(Vietnamese / English; one install package per board, same plugin). The same packages are attached
+(Vietnamese / English / Thai; one install package per board, same plugin). The same packages are attached
 to the [GitHub releases](https://github.com/BeeDSP/SigLink/releases).
 
 Status: **v0.3**. Works with SigmaStudio 4.7: Link-Compile-Download, sliders, safeload and
@@ -95,19 +95,19 @@ For a site-only change, keep the released files byte-identical:
 
 Run the deploy from `dist/`: Pages then also deploys `dist/functions/_middleware.js` (copied from
 `release/functions/`), the language detection. Vietnamese pages sit at the root (`/`, `/esp32c3`,
-`/esp32s2`), English ones under `/en/`. A Vietnamese page asked for by a browser whose
-`Accept-Language` does not prefer Vietnamese redirects to its English twin; the language links
-(`?lang=vi|en`) store the choice in a `siglink_lang` cookie, which wins over the header. English
-pages are only switched by that cookie.
+`/esp32s2`), English ones under `/en/`, Thai ones under `/th/`. A Vietnamese page redirects to the
+language the browser prefers most (`Accept-Language`; English if it lists none of the three); the
+language links (`?lang=vi|en|th`) store the choice in a `siglink_lang` cookie, which wins over the
+header. English and Thai pages are only switched by that cookie.
 
 `release/release.json` holds the release number, the boards, the site URL and the pinned esptool.
 Output `dist/site/`: `index.html` (pick a board), `esp32c3.html` / `esp32s2.html` (online guide with
-the GitHub download button, SHA-256), the same pages in English under `en/`, `guide/`, `favicon.ico`
+the GitHub download button, SHA-256), the same pages under `en/` and `th/`, `guide/`, `favicon.ico`
 (the plugin's icon), `og/` (link-preview images); packages in `dist/release-assets/SigLink-<release>-<chip>.zip` (≈ 11 MB each).
 The guide is one template per language (`release/package/index.html` Vietnamese,
-`release/i18n/en/index.html` English) plus per-board fragments (`release/boards/<chip>/*.html`,
-`board.json`; English in `release/boards/<chip>/en/`); each zip carries both (`index.html`,
-`index.en.html`); the same `siglink-setup.ps1` reads the chip from
+`release/i18n/<lang>/index.html` English and Thai) plus per-board fragments (`release/boards/<chip>/*.html`,
+`board.json`; translations in `release/boards/<chip>/<lang>/`). Each zip carries the Vietnamese and
+English guides (`index.html`, `index.en.html`); Thai is on the site only; the same `siglink-setup.ps1` reads the chip from
 `manifest.json`. Each zip:
 
 | In the zip | |

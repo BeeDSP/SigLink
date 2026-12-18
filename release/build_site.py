@@ -4,7 +4,7 @@
     dist/site/
       index.html                       pick your board (Vietnamese, the default)
       esp32c3.html, esp32s2.html       online guide, with the download button
-      en/...                           the same pages in English
+      en/..., th/...                   the same pages in English / Thai (Thai: site only, not in the zips)
       guide/*.png                      screenshots shared by every guide
       _redirects                       old /download/<zip> URLs -> the GitHub release
     dist/release-assets/SigLink-<rel>-<chip>.zip   attach these to the GitHub release v<rel>
@@ -147,14 +147,18 @@ def fill(text, values, fragments):
     return text
 
 
-# Languages. Vietnamese is the default (site root, index.html in the zip); English lives in
-# /en/ on the site and index.en.html in the zip. A board's English fragments are in
-# release/boards/<chip>/en/ (same file names), the English page template in release/i18n/en/.
-LANGS = ['vi', 'en']
-TEMPLATE = {'vi': os.path.join(REL, 'package', 'index.html'), 'en': os.path.join(REL, 'i18n', 'en', 'index.html')}
+# Languages. Vietnamese is the default (site root, index.html in the zip); another language
+# lives in /<lang>/ on the site. The zips carry only the languages in OFFLINE_NAME (Thai is on
+# the site only). A board's translated fragments are in release/boards/<chip>/<lang>/ (same file
+# names), the translated page template in release/i18n/<lang>/. Adding a language: those files,
+# the tables below, release/og/render.py and LANGS in release/functions/_middleware.js.
+LANGS = ['vi', 'en', 'th']
+LANG_NAME = {'vi': 'Tiếng Việt', 'en': 'English', 'th': 'ไทย'}
+TEMPLATE = {lang: os.path.join(REL, 'i18n', lang, 'index.html') for lang in LANGS}
+TEMPLATE['vi'] = os.path.join(REL, 'package', 'index.html')
 OFFLINE_NAME = {'vi': 'index.html', 'en': 'index.en.html'}
-WEB_DIR = {'vi': '', 'en': 'en'}           # site subfolder
-UP = {'vi': '', 'en': '../'}               # from a page back to the site root (guide/)
+WEB_DIR = {lang: '' if lang == 'vi' else lang for lang in LANGS}    # site subfolder
+UP = {lang: '' if lang == 'vi' else '../' for lang in LANGS}        # from a page back to the site root (guide/)
 
 T = {
     'vi': {
@@ -181,6 +185,17 @@ T = {
         'guide': 'Guide', 'download': 'Download installer ({size})',
         'footer': 'SigLink is licensed under the PolyForm Noncommercial License 1.0.0: free for noncommercial use; commercial use needs permission from BeeDSP (ask through GitHub). SigmaStudio is software by Analog Devices. esptool by Espressif Systems (GPLv2), bundled unmodified in the installer. Source code: <a href="https://github.com/BeeDSP/SigLink">github.com/BeeDSP/SigLink</a>.',
     },
+    'th': {
+        'get': 'ดาวน์โหลดตัวติดตั้งสำหรับ {board}', 'dl': 'ดาวน์โหลด {zip}',
+        'req': 'ปลั๊กอิน {plugin} · firmware {fw} · SigmaStudio {ss} · Windows 10/11 64-bit',
+        'extract': 'แตกไฟล์ zip ทั้งหมดลงในโฟลเดอร์ แล้วทำตามขั้นตอนด้านล่าง ในโฟลเดอร์นั้นมีคู่มือแบบออฟไลน์ภาษาอังกฤษ (<code>index.en.html</code>) ด้วย โปรแกรมและตัวติดตั้งแสดงข้อความเป็นภาษาอังกฤษ',
+        'other': 'ใช้บอร์ดอื่น? <a href="index.html">เลือกบอร์ด</a>',
+        'card_web': '    <div class="card"><b>ตัวติดตั้ง SigLink</b>ดาวน์โหลดจาก<a href="#get">ปุ่มด้านบน</a> แล้วแตกไฟล์ลงในโฟลเดอร์ จะมี <code>install.bat</code> อยู่ข้างใน</div>',
+        'title': 'SigLink {rel} – โปรแกรม ADAU1701 จาก SigmaStudio ผ่าน ESP32',
+        'lead': 'โปรแกรมและปรับจูน ADAU1701 จาก SigmaStudio {ss} ผ่านบอร์ด ESP32 ราคาถูกที่เสียบ USB แทนเครื่องโปรแกรม USBi: Link-Compile-Download, เลื่อนสไลเดอร์, Readback และเขียนโปรแกรมลง EEPROM แบบ self-boot เลือกบอร์ดที่คุณมี: ตัวติดตั้งทั้งสองใช้ปลั๊กอินเดียวกัน ต่างกันเฉพาะเฟิร์มแวร์และการต่อสาย',
+        'guide': 'คู่มือ', 'download': 'ดาวน์โหลดตัวติดตั้ง ({size})',
+        'footer': 'SigLink ใช้สัญญาอนุญาต PolyForm Noncommercial License 1.0.0: ใช้ฟรีสำหรับวัตถุประสงค์ที่ไม่ใช่เชิงพาณิชย์ การใช้เชิงพาณิชย์ต้องขออนุญาตจาก BeeDSP ผ่าน GitHub · SigmaStudio เป็นซอฟต์แวร์ของ Analog Devices ส่วน esptool เป็นของ Espressif Systems (GPLv2) และรวมอยู่ในตัวติดตั้งโดยไม่มีการแก้ไข ซอร์สโค้ด: <a href="https://github.com/BeeDSP/SigLink">github.com/BeeDSP/SigLink</a>',
+    },
 }
 
 
@@ -190,9 +205,11 @@ GH_ICON = ('<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" f
            '<path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>')
 
 
+GH_TITLE = {'vi': 'Mã nguồn trên GitHub', 'en': 'Source code on GitHub', 'th': 'ซอร์สโค้ดบน GitHub'}
+
+
 def github_link(lang):
-    title = 'Mã nguồn trên GitHub' if lang == 'vi' else 'Source code on GitHub'
-    return '<a class="gh" href="%s" title="%s">%s<span>GitHub</span></a>' % (REPO_URL, title, GH_ICON)
+    return '<a class="gh" href="%s" title="%s">%s<span>GitHub</span></a>' % (REPO_URL, GH_TITLE[lang], GH_ICON)
 
 
 def nav_top(lang, page, web):
@@ -203,13 +220,12 @@ def nav_top(lang, page, web):
 def lang_switch(lang, page, web):
     """Language links. Web: absolute URLs with ?lang= (the middleware remembers the choice)."""
     if web:
-        vi = '/%s?lang=vi' % page
-        en = '/en/%s?lang=en' % page
+        links = {x: '%s%s?lang=%s' % ('/%s/' % WEB_DIR[x] if WEB_DIR[x] else '/', page, x) for x in LANGS}
     else:
-        vi, en = 'index.html', 'index.en.html'
-    if lang == 'vi':
-        return '<div class="lang">Tiếng Việt · <a href="%s" hreflang="en" lang="en">English</a></div>' % en
-    return '<div class="lang"><a href="%s" hreflang="vi" lang="vi">Tiếng Việt</a> · English</div>' % vi
+        links = OFFLINE_NAME
+    return '<div class="lang">%s</div>' % ' · '.join(
+        LANG_NAME[x] if x == lang else '<a href="%s" hreflang="%s" lang="%s">%s</a>' % (url, x, x, LANG_NAME[x])
+        for x, url in links.items())
 
 
 def board_fragments(chip, lang):
@@ -271,7 +287,7 @@ def landing(cfg, boards, lang):
   :root {{ --bg:#fbfbfc; --fg:#1d2127; --muted:#5d6672; --line:#e3e6ea; --card:#fff; --accent:#1f6feb; }}
   @media (prefers-color-scheme: dark) {{ :root {{ --bg:#15171a; --fg:#e6e8eb; --muted:#9aa3ad; --line:#2b3036; --card:#1c1f23; --accent:#5b9dff; }} }}
   * {{ box-sizing: border-box; }}
-  body {{ margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 "Segoe UI", system-ui, sans-serif; }}
+  body {{ margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 "Segoe UI", {'"Leelawadee UI", "Noto Sans Thai", ' if lang == 'th' else ''}system-ui, sans-serif; }}
   main {{ max-width: 980px; margin: 0 auto; padding: 40px 20px 60px; }}
   h1 {{ font-size: 32px; line-height: 1.25; margin: 0 0 10px; }}
   .lead {{ color: var(--muted); max-width: 72ch; margin: 0 0 28px; }}
@@ -315,26 +331,29 @@ DESC = {
                'instead of a USBi programmer. Free installer, step-by-step guide.',
            'board': 'Step-by-step guide for the {board}: wire 5 wires to the ADAU1701, run install.bat to install '
                     'the SigmaStudio plugin and flash the firmware, then Link-Compile-Download, Readback, self-boot EEPROM.'},
+    'th': {'': 'โปรแกรมและปรับจูน ADAU1701 จาก SigmaStudio ผ่านบอร์ด ESP32-C3 หรือ ESP32-S2 ที่เสียบ USB '
+               'แทนเครื่องโปรแกรม USBi ตัวติดตั้งฟรี พร้อมคู่มือทีละขั้นตอน',
+           'board': 'คู่มือทีละขั้นตอนสำหรับ {board}: ต่อสาย 5 เส้นไปยัง ADAU1701 รัน install.bat เพื่อติดตั้งปลั๊กอิน '
+                    'SigmaStudio และแฟลชเฟิร์มแวร์ แล้วใช้ Link-Compile-Download, Readback และ EEPROM แบบ self-boot'},
 }
-OG_LOCALE = {'vi': 'vi_VN', 'en': 'en_US'}
+OG_LOCALE = {'vi': 'vi_VN', 'en': 'en_US', 'th': 'th_TH'}
 OG_ALT = {'vi': 'SigLink: nạp ADAU1701 từ SigmaStudio qua board ESP32 cắm USB',
-          'en': 'SigLink: program the ADAU1701 from SigmaStudio through a USB ESP32 board'}
+          'en': 'SigLink: program the ADAU1701 from SigmaStudio through a USB ESP32 board',
+          'th': 'SigLink: โปรแกรม ADAU1701 จาก SigmaStudio ผ่านบอร์ด ESP32 ที่เสียบ USB'}
 
 
 def page_url(cfg, lang, page):
-    return cfg['site']['url'] + ('/en/' if lang == 'en' else '/') + page
+    return cfg['site']['url'] + ('/%s/' % WEB_DIR[lang] if WEB_DIR[lang] else '/') + page
 
 
 def social_meta(cfg, lang, page, title, desc):
     """description, canonical + hreflang, Open Graph and X (Twitter) card tags."""
     e = lambda v: html.escape(v, quote=True)
     img = '%s/og/og-%s.png' % (cfg['site']['url'], lang)
-    other = 'en' if lang == 'vi' else 'vi'
     return '\n'.join([
         '<meta name="description" content="%s">' % e(desc),
         '<link rel="canonical" href="%s">' % page_url(cfg, lang, page),
-        '<link rel="alternate" hreflang="vi" href="%s">' % page_url(cfg, 'vi', page),
-        '<link rel="alternate" hreflang="en" href="%s">' % page_url(cfg, 'en', page),
+        *['<link rel="alternate" hreflang="%s" href="%s">' % (x, page_url(cfg, x, page)) for x in LANGS],
         '<link rel="alternate" hreflang="x-default" href="%s">' % page_url(cfg, 'vi', page),
         '<meta property="og:type" content="website">',
         '<meta property="og:site_name" content="SigLink">',
@@ -347,7 +366,7 @@ def social_meta(cfg, lang, page, title, desc):
         '<meta property="og:image:height" content="630">',
         '<meta property="og:image:alt" content="%s">' % e(OG_ALT[lang]),
         '<meta property="og:locale" content="%s">' % OG_LOCALE[lang],
-        '<meta property="og:locale:alternate" content="%s">' % OG_LOCALE[other],
+        *['<meta property="og:locale:alternate" content="%s">' % OG_LOCALE[x] for x in LANGS if x != lang],
         '<meta name="twitter:card" content="summary_large_image">',
         '<meta name="twitter:title" content="%s">' % e(title),
         '<meta name="twitter:description" content="%s">' % e(desc),
@@ -413,7 +432,8 @@ def main():
         shutil.copy2(os.path.join(REL, 'og', 'og-%s.png' % lang), os.path.join(SITE, 'og'))
 
     templates = {lang: read(TEMPLATE[lang]) for lang in LANGS}
-    os.makedirs(os.path.join(SITE, WEB_DIR['en']), exist_ok=True)
+    for lang in LANGS:
+        os.makedirs(os.path.join(SITE, WEB_DIR[lang]), exist_ok=True)
     readme_t = read(os.path.join(REL, 'package', 'README.txt'))
     built = []
     for chip in cfg['boards']:
@@ -452,7 +472,7 @@ def main():
             'BOARD': b['board'], 'CHIP': b['chipName'], 'WIRING': b['wiring'], 'SITE_URL': cfg['site']['url'],
         }
         write(os.path.join(stage, 'README.txt'), fill(readme_t, values, {}), crlf=True, encoding='ascii')
-        for lang in LANGS:
+        for lang in OFFLINE_NAME:
             offline = dict(frags[lang], DOWNLOAD='', PKG_CARD=T[lang]['card_off'],
                            LANG_SWITCH=nav_top(lang, chip, False))
             write(os.path.join(stage, OFFLINE_NAME[lang]), fill(templates[lang], values, offline))

@@ -22,6 +22,8 @@ TEXT = {
            'SUB': 'Thay mạch nạp USBi · ESP32-C3 SuperMini / ESP32-S2 Mini'},
     'en': {'TAGLINE': 'Program &amp; tune the ADAU1701 from SigmaStudio through a USB ESP32 board',
            'SUB': 'A USBi replacement · ESP32-C3 SuperMini / ESP32-S2 Mini'},
+    'th': {'TAGLINE': 'โปรแกรมและปรับจูน ADAU1701 จาก SigmaStudio ผ่านบอร์ด ESP32 ที่เสียบ USB',
+           'SUB': 'ใช้แทน USBi · ESP32-C3 / ESP32-S2 Mini'},
 }
 
 
