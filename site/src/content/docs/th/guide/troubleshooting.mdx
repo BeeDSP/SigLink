@@ -1,5 +1,42 @@
 ---
-title: การแก้ไขปัญหา
+title: การแก้ปัญหา
+description: "ปัญหาที่พบบ่อยเมื่อรัน install.bat และใช้ SigLink ใน SigmaStudio (FAILED, Not connected, WARN No ADAU1701 at I2C 0x34...) พร้อมวิธีแก้"
 ---
 
-Placeholder.
+import { TabItem } from '@astrojs/starlight/components';
+import BoardTabs from '../../../../components/BoardTabs.astro';
+
+## การแก้ปัญหา
+
+| อาการ | วิธีแก้ |
+| --- | --- |
+| `FAILED: … add-in list not found` | ยังไม่เคยเปิด SigmaStudio 4.7 ให้เปิด SigmaStudio แล้วปิด จากนั้นรัน `install.bat` อีกครั้ง |
+| `FAILED: No ESP32-C3 / ESP32-S2 found` | ตรวจสอบสาย USB-C (ต้องส่งข้อมูลได้) ลองพอร์ต USB อื่น และดูว่าใน Device Manager มี `USB Serial Device (COMx)` หรือไม่ |
+| `FAILED: COMx is in use by another program` | ปิด SigmaStudio และโปรแกรมที่ใช้พอร์ต COM (Arduino IDE, serial monitor…) แล้วรันอีกครั้ง |
+| `FAILED: install.bat was started from inside the zip` | แตกไฟล์ zip ทั้งหมดก่อน (คลิกขวา › **Extract All…**) แล้วรัน `install.bat` จากโฟลเดอร์ที่แตกไฟล์แล้ว |
+| **Write Program** แสดง `Nothing to write yet` | ยังไม่มี Link Compile Download ผ่าน SigLink ตั้งแต่เปิดโปรเจกต์ ให้กด <kbd>F7</kbd> แล้วคลิก Write Program อีกครั้ง |
+| บล็อก SigLink แสดง `Not connected` | ถอดสาย USB แล้วเสียบใหม่ และปิดโปรแกรมอื่นที่เปิดพอร์ต COM ของ ESP32-C3 / ESP32-S2 อยู่ |
+| `WARN No ADAU1701 at I2C 0x34` / Download แจ้งข้อผิดพลาดในการสื่อสาร | บอร์ด ADAU1701 ไม่มีไฟ หรือต่อสาย SD/SC/G ผิด ให้ตรวจสอบ[ขั้นตอนที่ 3](/th/guide/wiring/)อีกครั้ง |
+| `WARN I2C bus stuck low` | บอร์ด ADAU1701 ไม่ได้จ่ายไฟ หรือต่อสาย SD/SC สลับกัน |
+
+### ข้อผิดพลาดตอนแฟลชเฟิร์มแวร์ (ตามบอร์ด)
+
+<BoardTabs>
+<TabItem label="ESP32-C3">
+
+| อาการ | วิธีแก้ |
+| --- | --- |
+| `esptool failed` | กดปุ่ม **BOOT** บน ESP32-C3 ค้างไว้ เสียบสาย แล้วปล่อยปุ่ม จากนั้นรัน `install.bat` อีกครั้ง |
+
+</TabItem>
+<TabItem label="ESP32-S2">
+
+| อาการ | วิธีแก้ |
+| --- | --- |
+| `esptool failed` / `No ESP32-S2 in download mode` | ใช้สาย USB-C ที่ส่งข้อมูลได้ เสียบเข้ากับ S2 Mini โดยตรง กดปุ่ม **0** ค้างไว้ กด **RST** แล้วปล่อย จากนั้นปล่อย **0** แล้วรัน `install.bat -FirmwareOnly` |
+| `The board did not answer after flashing` | กดปุ่ม **RST** บน S2 Mini (หรือถอดสายแล้วเสียบใหม่) แล้วรัน `install.bat -FirmwareOnly` เพื่อตรวจสอบอีกครั้ง |
+
+</TabItem>
+</BoardTabs>
+
+ไฟล์ log โดยละเอียดของปลั๊กอินอยู่ที่ `%LOCALAPPDATA%\SigLink\log.txt` (วาง path นี้ในแถบที่อยู่ของ File Explorer) แนบไฟล์นี้มาด้วยเมื่อขอความช่วยเหลือ

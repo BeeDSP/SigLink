@@ -1,5 +1,42 @@
 ---
 title: Troubleshooting
+description: "Common problems when running install.bat and using SigLink in SigmaStudio (FAILED, Not connected, WARN No ADAU1701 at I2C 0x34...) and how to fix them."
 ---
 
-Placeholder.
+import { TabItem } from '@astrojs/starlight/components';
+import BoardTabs from '../../../../components/BoardTabs.astro';
+
+## Troubleshooting
+
+| Symptom | What to do |
+| --- | --- |
+| `FAILED: … add-in list not found` | You have never opened SigmaStudio 4.7. Open SigmaStudio, close it, and run `install.bat` again. |
+| `FAILED: No ESP32-C3 / ESP32-S2 found` | Check the USB-C cable (it must carry data), try another USB port, and see whether Device Manager lists `USB Serial Device (COMx)`. |
+| `FAILED: COMx is in use by another program` | Close SigmaStudio and any programs that use COM ports (Arduino IDE, serial monitor…), then run it again. |
+| `FAILED: install.bat was started from inside the zip` | Extract the whole zip file (right-click › **Extract All…**), then run `install.bat` from the extracted folder. |
+| **Write Program** shows `Nothing to write yet` | No Link Compile Download has gone through SigLink since the project was opened. Press <kbd>F7</kbd>, then click Write Program again. |
+| The SigLink block shows `Not connected` | Replug the USB cable; close any other programs that have the COM port of the ESP32-C3 / ESP32-S2 open. |
+| `WARN No ADAU1701 at I2C 0x34` / Download reports a communication error | The ADAU1701 board has no power, or the SD/SC/G wires are wrong. Check [step 3](/en/guide/wiring/) again. |
+| `WARN I2C bus stuck low` | The ADAU1701 board is not powered, or the SD/SC wires are swapped. |
+
+### Flashing errors (by board)
+
+<BoardTabs>
+<TabItem label="ESP32-C3">
+
+| Symptom | What to do |
+| --- | --- |
+| `esptool failed` | Hold the **BOOT** button on the ESP32-C3, plug in the cable, release the button, then run `install.bat` again. |
+
+</TabItem>
+<TabItem label="ESP32-S2">
+
+| Symptom | What to do |
+| --- | --- |
+| `esptool failed` / `No ESP32-S2 in download mode` | Use a USB-C cable with data lines, plugged straight into the S2 Mini. Hold **0**, press and release **RST**, release **0**, then run `install.bat -FirmwareOnly`. |
+| `The board did not answer after flashing` | Press the **RST** button on the S2 Mini (or unplug and replug the cable), then run `install.bat -FirmwareOnly` to check again. |
+
+</TabItem>
+</BoardTabs>
+
+The plugin's detailed log is at `%LOCALAPPDATA%\SigLink\log.txt` (paste this path into the File Explorer address bar). Attach this file when you ask for help.

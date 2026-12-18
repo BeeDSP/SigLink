@@ -1,5 +1,68 @@
 ---
 title: Wiring
+description: "Steps 3–4: connect the 5 wires SD, SC, WP, G, R from the ESP32-C3 or ESP32-S2 board to the ADAU1701 board header, then plug in USB and power up."
 ---
 
-Placeholder.
+import { TabItem, Aside } from '@astrojs/starlight/components';
+import BoardTabs from '../../../../components/BoardTabs.astro';
+
+## 3. Wiring
+
+The ADAU1701 board has a 5-pin header. Reading from top to bottom: **SD** (SDA), **SC** (SCL), **WP** (EEPROM write protect), **G** (GND), **R** (RESET).
+
+<BoardTabs>
+<TabItem label="ESP32-C3">
+
+![Wiring diagram from ESP32-C3 SuperMini to ADAU1701](/guide/esp32c3-wiring.en.svg)
+
+| ESP32-C3 (pin) | ADAU1701 board | Signal |
+| --- | --- | --- |
+| **5** (GPIO5) | **SD** | I2C SDA |
+| **6** (GPIO6) | **SC** | I2C SCL |
+| **7** (GPIO7) | **WP** | EEPROM write protect |
+| **G** | **G** | Common GND |
+| **8** (GPIO8) | **R** | DSP RESET |
+
+<Aside type="danger" title="Do not connect power between the two boards">
+Connect only the 5 wires above. Do **not** connect the 5V or 3.3 of the ESP32-C3 to the ADAU1701 board: the ESP32-C3 is powered from USB, and the ADAU1701 board uses its own supply. The G wire is required (common ground).
+</Aside>
+
+<Aside type="tip" title="Tip">
+The four pins 5–6–7–8 sit next to each other, in the same order as SD–SC–WP and then R on the header, so a strip of wires is easy to plug in. The G wire goes separately to the other column.
+</Aside>
+
+</TabItem>
+<TabItem label="ESP32-S2">
+
+![Wiring diagram from ESP32-S2 Mini to ADAU1701](/guide/esp32s2-wiring.en.svg)
+
+| ESP32-S2 Mini (pin) | ADAU1701 board | Signal |
+| --- | --- | --- |
+| **35** (GPIO35) | **SD** | I2C SDA |
+| **33** (GPIO33) | **SC** | I2C SCL |
+| **18** (GPIO18) | **WP** | EEPROM write protect |
+| **GND** | **G** | Common GND |
+| **16** (GPIO16) | **R** | DSP RESET |
+
+<Aside type="danger" title="Do not connect power between the two boards">
+Connect only the 5 wires above. Do **not** connect the VBUS or 3V3 of the S2 Mini to the ADAU1701 board: the S2 Mini is powered from USB, and the ADAU1701 board uses its own supply. The G wire is required (common ground).
+</Aside>
+
+<Aside type="tip" title="Tip">
+The five holes 35–33–18–16–GND sit next to each other in the left outer row. The first three wires follow the header order SD–SC–WP; the last two swap places: hole **16** goes to **R**, and hole **GND** goes to **G**.
+</Aside>
+
+<Aside type="caution" title="Do not use pin 15">
+Pin 15 is connected to the LED on the board. If you wire it to RESET, the LED will pull RESET low and the DSP may be reset.
+</Aside>
+
+</TabItem>
+</BoardTabs>
+
+## 4. Plug the ESP32-C3 / ESP32-S2 into the computer & power the ADAU1701
+
+1. Plug the ESP32-C3 / ESP32-S2 into the computer with a USB-C cable that **carries data**.
+2. Power the ADAU1701 board as usual (adapter / the board's own supply).
+3. (Optional) Open **Device Manager** › **Ports (COM & LPT)**: you should see `USB Serial Device (COMx)`. Windows detects it by itself; no driver needed.
+
+Next: [5. Run install.bat](/en/guide/install/).

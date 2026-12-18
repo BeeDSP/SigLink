@@ -1,11 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
-import { html, exists } from './helpers.mjs';
+import { html, exists, headings, assertInternalLinksResolve, assertImagesExist } from './helpers.mjs';
 
-const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const ZIP = (chip) => `https://github.com/BeeDSP/SigLink/releases/download/v0.4.0/SigLink-0.4.0-${chip}.zip`;
 
 // Section headings (numbers included) copied from release/package/index.html.
@@ -20,9 +16,6 @@ const PAGES = {
   'guide/troubleshooting': ['Sự cố thường gặp'],
   'guide/uninstall': ['Gỡ cài đặt'],
 };
-const text = (s) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#x3E;/g, '>');
-const headings = (page) => [...html(page).matchAll(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/g)].map((m) => text(m[1]).replace(/\s+/g, ' ').trim());
-
 test('each page has its section headings', () => {
   for (const [page, wanted] of Object.entries(PAGES)) {
     const hs = headings(page);
@@ -61,27 +54,12 @@ test('firmware version comes from release data', () => {
 });
 
 test('every guide image exists in dist', () => {
-  for (const page of Object.keys(PAGES))
-    for (const m of html(page).matchAll(/<img[^>]*\ssrc="([^"]+)"/g)) {
-      const src = m[1];
-      if (/^https?:/.test(src)) continue;
-      assert.ok(exists(src.replace(/^\//, '')), `${page}: image ${src}`);
-    }
+  for (const page of Object.keys(PAGES)) assertImagesExist(assert, page);
   assert.match(html('guide/sigmastudio'), /alt="Khối SigLink nối với ADAU1701 trong Hardware Configuration"/);
 });
 
 test('every internal link resolves (page and anchor)', () => {
-  for (const page of Object.keys(PAGES))
-    for (const m of html(page).matchAll(/<a\s[^>]*href="([^"]+)"/g)) {
-      const href = m[1].replaceAll('&amp;', '&');
-      if (!href.startsWith('/') || href.startsWith('//')) continue;
-      const [pathq, hash] = href.split('#');
-      const path = pathq.split('?')[0];
-      const file = path.endsWith('/') ? join(dist, path, 'index.html') : join(dist, path);
-      assert.ok(existsSync(file), `${page}: ${href} -> missing ${file}`);
-      if (hash && file.endsWith('.html'))
-        assert.ok(readFileSync(file, 'utf8').includes(`id="${decodeURIComponent(hash)}"`), `${page}: anchor ${href}`);
-    }
+  for (const page of Object.keys(PAGES)) assertInternalLinksResolve(assert, page);
 });
 
 test('every guide page has og:description', () => {

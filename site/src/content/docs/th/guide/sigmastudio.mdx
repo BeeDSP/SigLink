@@ -1,5 +1,141 @@
 ---
 title: SigmaStudio
+description: "ขั้นตอนที่ 6–10: เพิ่ม ADAU1701 และ SigLink ในโปรเจกต์ SigmaStudio, สำรอง EEPROM, สร้างวงจร Input → Volume → Output, Link Compile Download และ Write Program"
 ---
 
-Placeholder.
+import { Aside, Badge } from '@astrojs/starlight/components';
+import { getRelease } from '../../../../data/release';
+
+export const fw = getRelease().boards[0].firmwareVersion;
+
+## 6. เพิ่ม ADAU1701 และ SigLink ในโปรเจกต์
+
+1. เปิด SigmaStudio แล้วสร้างโปรเจกต์ใหม่: **File** › **New Project** (<kbd>Ctrl</kbd>+<kbd>N</kbd>) แท็บ **Hardware Configuration** จะปรากฏขึ้น
+2. ใน **Tree ToolBox** ทางซ้าย เปิด `Processors (ICs / DSPs)` แล้วลาก **ADAU1701** ลงในพื้นที่ทำงาน
+3. เปิด `Communication Channels` แล้วลาก **SigLink (ESP32-C3 USB)** (อยู่ท้ายรายการ) ลงในพื้นที่ทำงาน ชื่อบล็อกเขียนว่า **ESP32-C3** แต่บล็อกนี้ใช้ร่วมกันกับบอร์ด SigLink ทุกรุ่น รวมถึง ESP32-S2
+
+![Tree ToolBox กลุ่ม Processors ที่มี ADAU1701](/guide/toolbox-processors.png)
+
+Processors (ICs / DSPs) › **ADAU1701**
+
+![Tree ToolBox กลุ่ม Communication Channels ที่มี SigLink](/guide/toolbox-channels.png)
+
+Communication Channels › **SigLink (ESP32-C3 USB)** อยู่ท้ายสุด
+
+4. **เชื่อมสองบล็อกเข้าด้วยกัน:** ลากเมาส์จากจุด**สีน้ำเงิน**ทางขวาของบล็อก SigLink ไปยังจุด**สีเขียว**ทางซ้ายของบล็อก ADAU1701
+5. เมื่อบล็อก SigLink แสดงข้อความสีเขียว <code>SigLink fw {fw} (COM3)</code> แสดงว่าเชื่อมต่อกับ ESP32-C3 / ESP32-S2 แล้ว
+
+![บล็อก SigLink เชื่อมกับ ADAU1701 ใน Hardware Configuration](/guide/hw-wired.png)
+
+ลากเส้นระหว่างสองจุดที่วงสีแดงเพื่อเชื่อมต่อ ข้อความสีเขียว (กรอบแดง) แสดงว่า SigLink เชื่อมต่อแล้ว
+
+| สถานะบนบล็อก | ความหมาย |
+| --- | --- |
+| <code>SigLink fw {fw} (COM3)</code> (เขียว) | เชื่อมต่อแล้วและพร้อมใช้งาน |
+| `Not connected` (เทา) | ไม่พบ ESP32-C3 / ESP32-S2 ให้ตรวจสอบสาย USB ถ้าถอดแล้วเสียบใหม่ บล็อกจะเชื่อมต่อเอง (1–2 วินาที) ไม่ต้องเปิด SigmaStudio ใหม่ |
+| `Backup 45%`, `Restore: writing 30%` (ส้ม) | กำลังทำงานกับ EEPROM ให้รอจนเสร็จ |
+| `DSP: other project` (ส้ม) | เปิดหลายโปรเจกต์อยู่ และ DSP กำลังรันโปรแกรมของโปรเจกต์อื่น ให้กด Link Compile Download ในโปรเจกต์นี้ก่อนปรับจูน |
+
+## 7. สำรองข้อมูล EEPROM
+
+<Badge text="สำคัญ" variant="caution" />
+
+EEPROM บนบอร์ด ADAU1701 เก็บโปรแกรมที่ DSP รันเองเมื่อเปิดเครื่อง (มักเป็นโปรแกรมจากผู้ผลิต) ขั้นตอนที่ 10 จะเขียนทับโปรแกรมนี้ **สำรองเก็บไว้ก่อน** เพื่อให้กู้คืนได้ทุกเมื่อ
+
+1. บนบล็อก SigLink คลิก **Backup**
+2. เลือกที่เก็บไฟล์ `SigLink-EEPROM-….bin` (ชื่อไฟล์มีวันที่และเวลาอยู่แล้ว) แล้วคลิก **Save**
+3. รอสักครู่ (สถานะแสดง `Backup …%`) แล้วคลิก **OK** ในข้อความแจ้งว่าเสร็จแล้ว
+
+```text title="SigLink"
+EEPROM backed up: 16384 bytes (16 KB detected)
+C:\Users\…\Documents\SigLink-EEPROM-20261215-224500.bin
+
+[ OK ]
+```
+
+ระบบตรวจหาขนาด EEPROM ให้อัตโนมัติ (เช่น 16 KB สำหรับชิป 24C128)
+
+<Aside type="caution" title="เก็บไฟล์สำรองไว้ให้ดี">
+คัดลอกไฟล์ `.bin` ไปเก็บในที่ปลอดภัย (Google Drive, แฟลชไดรฟ์…) เพราะเป็นวิธีเดียวที่จะทำให้บอร์ดกลับไปเหมือนตอนที่ซื้อมาทุกประการ
+</Aside>
+
+## 8. สร้างวงจรอย่างง่าย: Input → Volume → Output
+
+1. ไปที่แท็บ **Schematic** (ถัดจากแท็บ Hardware Configuration)
+2. ใน Tree ToolBox ใต้ `(IC 1) ADAU1701` ลากบล็อกเหล่านี้ลงในพื้นที่ทำงานทีละตัว:
+   - `IO › Input › Input`
+   - `Volume Controls › Adjustable Gain › Single/Multiple Controls › No Slew (Standard) › Single Volume`
+   - `IO › Output › Output`
+3. ลากเส้นเชื่อม: จุดสีน้ำเงินของช่อง **0** บนบล็อก **Input1** → จุดสีเขียวทางซ้ายของ **Single 1** และจุดสีน้ำเงินทางขวาของ **Single 1** → จุดสีเขียวของ **Output1** (`DAC0`)
+
+![Tree ToolBox ในแท็บ Schematic ที่เปิดกลุ่ม IO และ Volume Controls](/guide/toolbox-schematic.png)
+
+สามบล็อกที่ต้องลาก (กรอบแดง) ใน Tree ToolBox
+
+![Schematic: Input1 เชื่อมกับ Single 1 เชื่อมกับ Output1](/guide/schematic-wired.png)
+
+ผลลัพธ์: Input1 (ช่อง 0) → Single 1 → Output1 (DAC0)
+
+## 9. Link Compile Download
+
+1. กด <kbd>F7</kbd> หรือใช้เมนู `Action › Link Compile Download`
+2. ประมาณครึ่งวินาทีต่อมา แถบสถานะมุมขวาล่างจะแสดง **Active: Downloaded** แสดงว่าโปรแกรมกำลังทำงานบน DSP แล้ว
+3. เลื่อนสไลเดอร์ของ **Single 1** ระดับเสียงจะเปลี่ยนทันที ทุกครั้งที่เลื่อน SigLink จะส่งค่าใหม่ไปยัง DSP
+
+![เมนู Action รายการ Link Compile Download F7](/guide/action-menu.png)
+
+เมนู Action › Link Compile Download (F7)
+
+![แถบสถานะแสดง Active: Downloaded](/guide/status-downloaded.png)
+
+แถบสถานะหลังดาวน์โหลดลง DSP แล้ว
+
+![หน้าต่าง Capture แสดงรายการ Block Write ระหว่างดาวน์โหลด](/guide/capture-downloaded.png)
+
+หน้าต่าง **Capture** แสดงรายการที่ส่งไปยัง DSP (registers, Program Data, Param…)
+
+<Aside type="tip" title="โปรแกรมนี้อยู่ใน RAM เท่านั้น">
+เมื่อปิดไฟบอร์ด ADAU1701 โปรแกรมจะหายไป ถ้าต้องการให้ DSP รันโปรแกรมนี้เองเมื่อเปิดเครื่อง ให้ทำขั้นตอนที่ 10 ต่อ
+</Aside>
+
+## 10. Write Program: เขียนโปรแกรมลง EEPROM
+
+ปุ่ม **Write Program** จะเขียนโปรแกรมจาก **Link Compile Download ครั้งล่าสุด** พร้อม**ค่าปัจจุบัน**ของสไลเดอร์ลง EEPROM จากนั้นทุกครั้งที่เปิดเครื่อง ADAU1701 จะรันโปรแกรมนี้เองโดยไม่ต้องใช้คอมพิวเตอร์
+
+1. ตรวจสอบว่าได้ทำ [Backup](#7-สำรองข้อมูล-eeprom) (ขั้นตอนที่ 7) แล้ว และเพิ่งกด Link Compile Download (ขั้นตอนที่ 9) **ในการเปิด SigmaStudio ครั้งนี้**
+2. คลิก **Write Program** บนบล็อก SigLink แล้วยืนยันด้วย **OK**
+3. รอสักครู่ (เขียน + อ่านกลับมาตรวจสอบ) เมื่อถามว่าจะรีเซ็ต DSP หรือไม่ ให้เลือก **Yes**
+4. SigLink จะรีเซ็ต DSP รอให้ DSP โหลดโปรแกรมจาก EEPROM เอง แล้วตรวจสอบว่าโปรแกรมใน DSP ตรงกับที่เพิ่งเขียนลงไป
+
+```text title="SigLink"
+Write the current program as a self-boot image (517 bytes) into the EEPROM?
+The current EEPROM content is overwritten (use Backup first if you need it).
+
+[ OK ]  [ Cancel ]
+```
+
+```text title="SigLink"
+Self-boot image written and verified (517 bytes).
+
+Reset the DSP now so it boots from the EEPROM?
+
+[ Yes ]  [ No ]
+```
+
+```text title="SigLink"
+The DSP booted from the EEPROM: its Program RAM matches the written program.
+
+[ OK ]
+```
+
+กล่องข้อความทั้งสามตามลำดับ: ยืนยันการเขียน → เขียนเสร็จแล้วและถามว่าจะรีเซ็ตหรือไม่ → DSP รันโปรแกรมที่ถูกต้องจาก EEPROM
+
+<Aside type="caution" title={'ถ้าขึ้นข้อความ "Program RAM does not match"'}>
+โปรแกรมอยู่ใน EEPROM แล้ว แต่ DSP ไม่ได้โหลดเมื่อรีเซ็ต ส่วนใหญ่เป็นเพราะบอร์ดไม่ได้อยู่ในโหมด self-boot ให้ตรวจสอบจัมเปอร์/สวิตช์ **SELFBOOT** บนบอร์ด ADAU1701 (ดูเอกสารของบอร์ด) แล้วคลิก **Reset DSP** เพื่อลองอีกครั้ง
+</Aside>
+
+<Aside type="tip" title="เสร็จแล้ว!">
+ถอด ESP32-C3 / ESP32-S2 ออก แล้วปิดและเปิดไฟบอร์ด ADAU1701 ใหม่ DSP จะรันโปรแกรมที่เพิ่งเขียนลงไปเอง
+</Aside>
+
+ดูเพิ่มเติมที่ [Reset DSP และ Restore](/th/guide/reset-restore/) และ [การแก้ปัญหา](/th/guide/troubleshooting/)

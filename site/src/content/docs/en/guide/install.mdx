@@ -1,5 +1,42 @@
 ---
 title: Install
+description: "Step 5: run install.bat to install the SigLink plugin into SigmaStudio 4.7 and flash the firmware to the ESP32-C3 or ESP32-S2, then check the wiring to the ADAU1701."
 ---
 
-Placeholder.
+import { TabItem } from '@astrojs/starlight/components';
+import BoardTabs from '../../../../components/BoardTabs.astro';
+import InstallConsole from '../../../../components/InstallConsole.astro';
+
+## 5. Run install.bat
+
+1. **Close SigmaStudio** if it is open.
+2. In the installer folder (extracted, not run from inside the zip file), double-click `install.bat`.
+3. If Windows shows **Windows protected your PC**: click **More info** › **Run anyway**.
+4. Wait about 15 seconds. The installer does two things in order: it **installs the plugin** into SigmaStudio, then **flashes the firmware** to the ESP32-C3 / ESP32-S2 and checks the wiring.
+
+<BoardTabs>
+<TabItem label="ESP32-C3">
+
+<InstallConsole chip="esp32c3" />
+
+</TabItem>
+<TabItem label="ESP32-S2">
+
+<InstallConsole chip="esp32s2" />
+
+- **First flash** (a new S2 Mini, or one running other firmware): the installer shows `Put the S2 Mini in download mode by hand` as in the picture above. Hold button **0**, press and release button **RST**, then release button **0**. Windows shows one more COM port (download mode, like `COM7` in the picture above); the installer finds it by itself and continues flashing. You have 60 seconds to press the buttons.
+- **Later flashes** (the board already has SigLink): the installer puts the board into download mode by itself; no button presses needed.
+- After flashing, if the installer shows `Press the RST button on the S2 Mini once`, press the **RST** button once (or unplug and replug the cable).
+- In download mode and while running SigLink, the board uses two different COM ports. This is normal.
+
+</TabItem>
+</BoardTabs>
+
+What you see when everything is fine: green `OK` lines. The last two lines confirm the wiring is correct (DSP at 0x34, EEPROM at 0x50).
+
+- If the board **already has exactly this firmware version**, the installer asks `Flash it again anyway? [y/N]`. Press <kbd>Enter</kbd> to skip (no need to flash again).
+- If you plugged in **several ESP32-C3 / ESP32-S2 boards**, the installer lets you choose which one to flash.
+- A yellow `WARN No ADAU1701 at I2C 0x34` line: the firmware was flashed but the DSP was not found. Check the ADAU1701 board power and the SD/SC/G wires ([step 3](/en/guide/wiring/)), then run `install.bat` again.
+- A red `FAILED: …` line always comes with instructions on how to fix it; see also [Troubleshooting](/en/guide/troubleshooting/).
+
+Next: [6. Add the ADAU1701 and SigLink to the project](/en/guide/sigmastudio/).

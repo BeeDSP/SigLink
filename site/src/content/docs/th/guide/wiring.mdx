@@ -1,5 +1,68 @@
 ---
-title: การเดินสาย
+title: ต่อสาย
+description: "ขั้นตอนที่ 3–4: ต่อสาย 5 เส้น SD, SC, WP, G, R จากบอร์ด ESP32-C3 หรือ ESP32-S2 ไปยังพินเฮดเดอร์ของบอร์ด ADAU1701 แล้วเสียบ USB และจ่ายไฟ"
 ---
 
-Placeholder.
+import { TabItem, Aside } from '@astrojs/starlight/components';
+import BoardTabs from '../../../../components/BoardTabs.astro';
+
+## 3. ต่อสาย
+
+บอร์ด ADAU1701 มีพินเฮดเดอร์ 5 ขา เรียงจากบนลงล่าง: **SD** (SDA), **SC** (SCL), **WP** (ป้องกันการเขียน EEPROM), **G** (GND), **R** (RESET)
+
+<BoardTabs>
+<TabItem label="ESP32-C3">
+
+![แผนผังการต่อสายจาก ESP32-C3 SuperMini ไปยัง ADAU1701](/guide/esp32c3-wiring.th.svg)
+
+| ESP32-C3 (ขา) | บอร์ด ADAU1701 | สัญญาณ |
+| --- | --- | --- |
+| **5** (GPIO5) | **SD** | I2C SDA |
+| **6** (GPIO6) | **SC** | I2C SCL |
+| **7** (GPIO7) | **WP** | ป้องกันการเขียน EEPROM |
+| **G** | **G** | GND ร่วม |
+| **8** (GPIO8) | **R** | RESET ของ DSP |
+
+<Aside type="danger" title="ห้ามต่อไฟเลี้ยงระหว่างสองบอร์ด">
+ต่อเฉพาะสาย 5 เส้นข้างต้น **ห้าม**ต่อขา 5V หรือ 3.3 ของ ESP32-C3 ไปยังบอร์ด ADAU1701 เพราะ ESP32-C3 ใช้ไฟจาก USB ส่วนบอร์ด ADAU1701 ใช้แหล่งจ่ายไฟของตัวเอง สาย G จำเป็นต้องต่อ (กราวด์ร่วม)
+</Aside>
+
+<Aside type="tip" title="เคล็ดลับ">
+สี่ขา 5–6–7–8 อยู่ติดกัน และเรียงตามลำดับ SD–SC–WP แล้วตามด้วย R บนเฮดเดอร์ จึงใช้สายแพเสียบได้ง่าย ส่วนสาย G แยกไปต่อที่อีกแถวหนึ่ง
+</Aside>
+
+</TabItem>
+<TabItem label="ESP32-S2">
+
+![แผนผังการต่อสายจาก ESP32-S2 Mini ไปยัง ADAU1701](/guide/esp32s2-wiring.th.svg)
+
+| ESP32-S2 Mini (ขา) | บอร์ด ADAU1701 | สัญญาณ |
+| --- | --- | --- |
+| **35** (GPIO35) | **SD** | I2C SDA |
+| **33** (GPIO33) | **SC** | I2C SCL |
+| **18** (GPIO18) | **WP** | ป้องกันการเขียน EEPROM |
+| **GND** | **G** | GND ร่วม |
+| **16** (GPIO16) | **R** | RESET ของ DSP |
+
+<Aside type="danger" title="ห้ามต่อไฟเลี้ยงระหว่างสองบอร์ด">
+ต่อเฉพาะสาย 5 เส้นข้างต้น **ห้าม**ต่อขา VBUS หรือ 3V3 ของ S2 Mini ไปยังบอร์ด ADAU1701 เพราะ S2 Mini ใช้ไฟจาก USB ส่วนบอร์ด ADAU1701 ใช้แหล่งจ่ายไฟของตัวเอง สาย G จำเป็นต้องต่อ (กราวด์ร่วม)
+</Aside>
+
+<Aside type="tip" title="เคล็ดลับ">
+ห้ารู 35–33–18–16–GND อยู่ติดกันในแถวนอกด้านซ้าย สายสามเส้นแรกเรียงตรงตามเฮดเดอร์ SD–SC–WP ส่วนสองเส้นสุดท้ายสลับกัน: รู **16** ต่อกับ **R** และรู **GND** ต่อกับ **G**
+</Aside>
+
+<Aside type="caution" title="ห้ามใช้ขา 15">
+ขา 15 ต่อกับ LED บนบอร์ด ถ้าต่อขานี้เข้ากับ RESET ตัว LED จะดึง RESET ลง low และ DSP อาจถูกรีเซ็ต
+</Aside>
+
+</TabItem>
+</BoardTabs>
+
+## 4. เสียบ ESP32-C3 / ESP32-S2 เข้าคอมพิวเตอร์ และจ่ายไฟให้ ADAU1701
+
+1. เสียบ ESP32-C3 / ESP32-S2 เข้ากับคอมพิวเตอร์ด้วยสาย USB-C **ที่ส่งข้อมูลได้**
+2. จ่ายไฟให้บอร์ด ADAU1701 ตามปกติ (อะแดปเตอร์ / แหล่งจ่ายไฟของบอร์ดเอง)
+3. (ไม่บังคับ) เปิด **Device Manager** › **Ports (COM & LPT)** ควรเห็น `USB Serial Device (COMx)` โดย Windows จะรู้จักอุปกรณ์เอง ไม่ต้องลงไดรเวอร์
+
+ขั้นตอนถัดไป: [5. รัน install.bat](/th/guide/install/)

@@ -1,5 +1,76 @@
 ---
 title: Prepare
+description: "Steps 1–2: pick the ESP32-C3 SuperMini or ESP32-S2 Mini board, download the SigLink installer, then install SigmaStudio 4.7 (64-bit) and open it once."
 ---
 
-Placeholder.
+import { TabItem, Aside } from '@astrojs/starlight/components';
+import BoardTabs from '../../../../components/BoardTabs.astro';
+import Download from '../../../../components/Download.astro';
+
+## 1. Prepare the ESP32 board
+
+<BoardTabs>
+<TabItem label="ESP32-C3">
+
+**Download the installer for the ESP32-C3 SuperMini**
+
+<Download chip="esp32c3" />
+
+Extract the whole zip to a folder, then follow the next steps.
+
+**Prepare the ESP32-C3 SuperMini**
+
+SigLink uses the **ESP32-C3 SuperMini** board (USB-C port, 16 pins on the two sides).
+
+The pin names are printed on the **back side** of the board. Flip the board over with the USB-C port pointing up and you will see what is shown below. SigLink uses **5 pins**: the four neighboring pins **5, 6, 7, 8** in the right column and the **G** (GND) pin in the left column.
+
+![ESP32-C3 SuperMini pinout, back side](/guide/esp32c3-pins.en.svg)
+
+Drawing of the back side of the SuperMini board (the side with the pin names printed), USB-C at the top.
+
+<Aside type="tip" title="Nothing to flash beforehand">
+A brand-new board (or one running another program) is fine. [Step 5](/en/guide/install/) flashes the SigLink firmware for you.
+</Aside>
+
+</TabItem>
+<TabItem label="ESP32-S2">
+
+**Download the installer for the ESP32-S2 Mini**
+
+<Download chip="esp32s2" />
+
+Extract the whole zip to a folder, then follow the next steps.
+
+**Prepare the ESP32-S2 Mini**
+
+This version uses the Wemos/Lolin **ESP32-S2 Mini** board: USB-C port, two rows of pins on each side (32 pins), with `S2 Mini V1.0.0 WEMOS.CC` printed on the back. The USB port connects directly to the ESP32-S2 chip, so there is no separate USB chip and no extra driver.
+
+The pin names are printed on the **back side** in pairs, for example `35/36`: the first number is the hole in the **outer row**, the second is the hole in the **inner row**. Flip the board over so the USB-C port points **down** (as in the picture). SigLink uses **5 adjacent holes in the left outer row**: **35, 33, 18, 16, GND**.
+
+![ESP32-S2 Mini pinout, back side, USB-C at the bottom](/guide/esp32s2-pins.en.svg)
+
+Drawing of the back side of the S2 Mini board (the side with the pin names printed), USB-C at the bottom. The colored circles are the 5 holes to connect, all in the left outer row.
+
+<Aside type="caution" title="Solder the header first">
+The S2 Mini is often sold with a loose header. Solder at least the 5 holes above (or the whole left outer row) before plugging in the wires. Solder the header on the front side so the pin names on the back stay visible.
+</Aside>
+
+<Aside type="tip" title="The two buttons on the board">
+The front has two buttons, **0** and **RST**. You only need them for the first flash, if the board is running other firmware ([step 5](/en/guide/install/)). After that the installer puts the board into flashing mode by itself.
+</Aside>
+
+</TabItem>
+</BoardTabs>
+
+## 2. Install SigmaStudio 4.7
+
+1. Download the SigmaStudio 4.7 (64-bit) installer from Analog Devices:<br />
+   <a class="siglink-btn alt" href="https://www.analog.com/media/en/dsp-hardware-software/software-modules/adi_sigmastudio-rel4.7-x64.exe">Download adi_sigmastudio-rel4.7-x64.exe</a>
+2. Run the downloaded file and click **Next** through the default steps until it finishes.
+3. **Open SigmaStudio once, then close it.** SigmaStudio only creates its plugin list the first time it starts; the SigLink installer needs this list.
+
+<Aside type="caution" title="Version 4.7 only">
+SigLink was built and tested with SigmaStudio 4.7. Other versions are not supported.
+</Aside>
+
+Next: [3. Wiring](/en/guide/wiring/).

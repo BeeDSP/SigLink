@@ -1,5 +1,33 @@
 ---
 title: Requirements
+description: "What you need to use SigLink: an ESP32-C3 or ESP32-S2 board, an ADAU1701 board with the 5-pin header, 5 jumper wires, a USB-C cable with data lines and a Windows 10/11 64-bit computer."
 ---
 
-Placeholder.
+import { CardGrid, Card } from '@astrojs/starlight/components';
+
+SigLink replaces the USBi programmer: a cheap ESP32-C3 / ESP32-S2 board plugs into your computer, connects with 5 wires to the ADAU1701 board, and a plugin for SigmaStudio does the rest. You use SigmaStudio as usual: Link-Compile-Download, drag sliders, Readback, and write the program to the EEPROM so the DSP runs it by itself at power-up.
+
+## What you need
+
+<CardGrid>
+  <Card title="ESP32-C3 SuperMini or ESP32-S2 Mini board">
+    Nothing needs to be flashed beforehand; the installer flashes the firmware.
+  </Card>
+  <Card title="ADAU1701 board">
+    One with the 5-pin header `SD SC WP G R` and a self-boot EEPROM.
+  </Card>
+  <Card title="5 jumper wires (dupont)">
+    Female–female, or whatever fits your header. Keep them as short as possible (\< 20 cm).
+  </Card>
+  <Card title="USB-C cable with data lines">
+    A charge-only cable will not detect the board.
+  </Card>
+  <Card title="Windows 10/11 64-bit computer">
+    No need to install Python or ESP-IDF.
+  </Card>
+  <Card title="SigLink installer">
+    Download it with the button on the [Prepare](/en/guide/prepare/) page and extract it to a folder with `install.bat`.
+  </Card>
+</CardGrid>
+
+Next: [1. Prepare the ESP32 board and download the installer](/en/guide/prepare/).

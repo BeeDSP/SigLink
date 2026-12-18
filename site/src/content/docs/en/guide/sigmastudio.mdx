@@ -1,5 +1,141 @@
 ---
 title: SigmaStudio
+description: "Steps 6–10: add the ADAU1701 and SigLink to a SigmaStudio project, back up the EEPROM, build an Input → Volume → Output circuit, Link Compile Download and Write Program."
 ---
 
-Placeholder.
+import { Aside, Badge } from '@astrojs/starlight/components';
+import { getRelease } from '../../../../data/release';
+
+export const fw = getRelease().boards[0].firmwareVersion;
+
+## 6. Add the ADAU1701 and SigLink to the project
+
+1. Open SigmaStudio and create a new project: **File** › **New Project** (<kbd>Ctrl</kbd>+<kbd>N</kbd>). The **Hardware Configuration** tab appears.
+2. In the **Tree ToolBox** on the left, open `Processors (ICs / DSPs)` and drag **ADAU1701** into the work area.
+3. Open `Communication Channels` and drag **SigLink (ESP32-C3 USB)** (at the end of the list) into the work area. The block name says **ESP32-C3**, but this block is shared by every SigLink board, including the ESP32-S2.
+
+![Tree ToolBox, Processors group with ADAU1701](/guide/toolbox-processors.png)
+
+Processors (ICs / DSPs) › **ADAU1701**
+
+![Tree ToolBox, Communication Channels group with SigLink](/guide/toolbox-channels.png)
+
+Communication Channels › **SigLink (ESP32-C3 USB)** at the end
+
+4. **Connect the two blocks:** drag the mouse from the **blue** dot on the right of the SigLink block to the **green** dot on the left of the ADAU1701 block.
+5. When the SigLink block shows the green text <code>SigLink fw {fw} (COM3)</code>, it is connected to the ESP32-C3 / ESP32-S2.
+
+![SigLink block connected to ADAU1701 in Hardware Configuration](/guide/hw-wired.png)
+
+Drag between the two dots circled in red to connect them. The green text (red frame) shows that SigLink is connected.
+
+| Status line on the block | Meaning |
+| --- | --- |
+| <code>SigLink fw {fw} (COM3)</code> (green) | Connected and ready. |
+| `Not connected` (gray) | ESP32-C3 / ESP32-S2 not found: check the USB cable. If you unplug and replug it, the block reconnects by itself (1–2 seconds); no need to restart SigmaStudio. |
+| `Backup 45%`, `Restore: writing 30%` (orange) | An EEPROM operation is running; wait for it to finish. |
+| `DSP: other project` (orange) | You have several projects open and the DSP is running another project's program. Run Link Compile Download in this project before tuning. |
+
+## 7. Back up the EEPROM
+
+<Badge text="IMPORTANT" variant="caution" />
+
+The EEPROM on the ADAU1701 board holds the program the DSP runs by itself at power-up (usually the manufacturer's program). Step 10 will overwrite it. **Save a copy first** so you can restore it at any time.
+
+1. On the SigLink block, click **Backup**.
+2. Choose where to save the file `SigLink-EEPROM-….bin` (the name already includes the date and time) and click **Save**.
+3. Wait a few seconds (the status line shows `Backup …%`), then click **OK** in the completion message.
+
+```text title="SigLink"
+EEPROM backed up: 16384 bytes (16 KB detected)
+C:\Users\…\Documents\SigLink-EEPROM-20261215-224500.bin
+
+[ OK ]
+```
+
+The EEPROM size is detected automatically (for example 16 KB for a 24C128 chip).
+
+<Aside type="caution" title="Keep the backup file safe">
+Copy the `.bin` file somewhere safe (Google Drive, a USB stick…). It is the only way to return the board to exactly how it was when you bought it.
+</Aside>
+
+## 8. Build a simple circuit: Input → Volume → Output
+
+1. Switch to the **Schematic** tab (next to the Hardware Configuration tab).
+2. In the Tree ToolBox, under `(IC 1) ADAU1701`, drag these into the work area one by one:
+   - `IO › Input › Input`
+   - `Volume Controls › Adjustable Gain › Single/Multiple Controls › No Slew (Standard) › Single Volume`
+   - `IO › Output › Output`
+3. Wire them: the blue dot of channel **0** on the **Input1** block → the green dot on the left of **Single 1**; the blue dot on the right of **Single 1** → the green dot of **Output1** (`DAC0`).
+
+![Tree ToolBox in the Schematic tab, with the IO and Volume Controls groups open](/guide/toolbox-schematic.png)
+
+The three blocks to drag (red frames) in the Tree ToolBox.
+
+![Schematic: Input1 connected to Single 1 connected to Output1](/guide/schematic-wired.png)
+
+Result: Input1 (channel 0) → Single 1 → Output1 (DAC0).
+
+## 9. Link Compile Download
+
+1. Press <kbd>F7</kbd>, or use the menu `Action › Link Compile Download`.
+2. After about half a second, the status bar at the bottom right shows **Active: Downloaded**. The program is now running on the DSP.
+3. Drag the slider of **Single 1**: the volume changes right away. Each time you drag, SigLink sends the new value to the DSP.
+
+![Action menu, Link Compile Download F7 item](/guide/action-menu.png)
+
+Action menu › Link Compile Download (F7).
+
+![Status bar showing Active: Downloaded](/guide/status-downloaded.png)
+
+The status bar after the download.
+
+![Capture window listing the Block Writes during the download](/guide/capture-downloaded.png)
+
+The **Capture** window lists what was sent to the DSP (registers, Program Data, Param…).
+
+<Aside type="tip" title="This program only lives in RAM">
+It is lost when you power off the ADAU1701 board. To make the DSP run this program by itself at power-up, continue with step 10.
+</Aside>
+
+## 10. Write Program: write the program to the EEPROM
+
+The **Write Program** button writes the program from the **most recent Link Compile Download**, together with the **current values** of the sliders, to the EEPROM. From then on, every time it powers up, the ADAU1701 runs this program by itself, with no computer needed.
+
+1. Make sure you have done the [Backup](#7-back-up-the-eeprom) (step 7) and have just run Link Compile Download (step 9) **in this SigmaStudio session**.
+2. Click **Write Program** on the SigLink block and confirm with **OK**.
+3. Wait a few seconds (write + read back to verify). When asked whether to reset the DSP, choose **Yes**.
+4. SigLink resets the DSP, waits for it to load from the EEPROM by itself, then checks that the program in the DSP is the one you just wrote.
+
+```text title="SigLink"
+Write the current program as a self-boot image (517 bytes) into the EEPROM?
+The current EEPROM content is overwritten (use Backup first if you need it).
+
+[ OK ]  [ Cancel ]
+```
+
+```text title="SigLink"
+Self-boot image written and verified (517 bytes).
+
+Reset the DSP now so it boots from the EEPROM?
+
+[ Yes ]  [ No ]
+```
+
+```text title="SigLink"
+The DSP booted from the EEPROM: its Program RAM matches the written program.
+
+[ OK ]
+```
+
+The three dialogs in order: confirm → write done, asks for reset → the DSP runs the right program from the EEPROM.
+
+<Aside type="caution" title={'If it reports "Program RAM does not match"'}>
+The program is in the EEPROM, but the DSP did not load it on reset. Usually the board is not in self-boot mode: check the **SELFBOOT** jumper/switch on the ADAU1701 board (see the board's documentation), then click **Reset DSP** to try again.
+</Aside>
+
+<Aside type="tip" title="Done!">
+Unplug the ESP32-C3 / ESP32-S2 and power the ADAU1701 board off and on again: the DSP runs the program you just wrote by itself.
+</Aside>
+
+See also [Reset DSP and Restore](/en/guide/reset-restore/) and [Troubleshooting](/en/guide/troubleshooting/).

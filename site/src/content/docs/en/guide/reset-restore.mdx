@@ -1,5 +1,30 @@
 ---
 title: Reset and restore
+description: "The Reset DSP and Restore buttons on the SigLink block: restart the ADAU1701 and write a .bin file (a Backup or E2Prom.bin) to the EEPROM."
 ---
 
-Placeholder.
+import { Aside } from '@astrojs/starlight/components';
+
+## The other two buttons: Reset DSP & Restore
+
+### Reset DSP
+
+Pulls the ADAU1701 RESET pin low for a moment (through the **R** wire). The DSP restarts as if just powered on: it clears the RAM, then loads the program from the EEPROM by itself if the board is in self-boot mode. Use it to test the program in the EEPROM, or to put the DSP back in its initial state without unplugging the power.
+
+### Restore
+
+Writes a `.bin` file to the EEPROM. Use it to **restore your Backup** ([step 7](/en/guide/sigmastudio/#7-back-up-the-eeprom)), or to load an `E2Prom.bin` / `E2Prom.Hex` file exported by SigmaStudio.
+
+1. Click **Restore**, choose the `.bin` (or `.hex`) file, and confirm with **OK**.
+2. SigLink only writes the parts that differ from the current content, then reads everything back to verify. 16 KB takes about 2–3 seconds.
+3. Click **Reset DSP** so the DSP runs the program you just restored.
+
+```text title="SigLink"
+EEPROM restored and verified (16384 bytes, 512 page(s) changed).
+
+[ OK ]
+```
+
+<Aside type="tip" title="Interrupted halfway?">
+If Restore / Write Program reports an error partway through (cable pulled, power lost…), the EEPROM has only been partly written. Just click again: the next run only writes the parts that still differ.
+</Aside>

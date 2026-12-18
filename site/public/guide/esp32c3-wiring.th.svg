@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 780 390" width="780" height="390" role="img" aria-label="แผนผังการต่อสายจาก ESP32-C3 SuperMini ไปยัง ADAU1701"><rect x="0" y="30" width="780" height="390" fill="#f4f5f7"/>
+    <defs><filter id="sh2" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity=".25"/></filter></defs>
+    <!-- C3 board (back view) -->
+    <rect x="60" y="70" width="190" height="310" rx="12" fill="#1c1e21" filter="url(#sh2)"/>
+    <rect x="110" y="52" width="90" height="38" rx="12" fill="#cfd3d8" stroke="#9aa0a6"/>
+    <rect x="127" y="63" width="56" height="16" rx="8" fill="#6b7076"/>
+    <text x="155" y="358" text-anchor="middle" fill="#8b9096" font-size="11" font-family="Segoe UI">ESP32-C3 SuperMini · ด้านหลัง</text>
+    <g font-family="Segoe UI" font-size="12" fill="#fff">
+      <g>
+        <circle cx="76" cy="126" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="92" y="130">5V</text>
+        <circle cx="76" cy="154" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="92" y="158" font-weight="700">G</text>
+        <circle cx="76" cy="182" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="92" y="186">3.3</text>
+        <circle cx="76" cy="210" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="92" y="214">4</text>
+        <circle cx="76" cy="238" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="92" y="242">3</text>
+        <circle cx="76" cy="266" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="92" y="270">2</text>
+        <circle cx="76" cy="294" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="92" y="298">1</text>
+        <circle cx="76" cy="322" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="92" y="326">0</text>
+      </g>
+      <g text-anchor="end">
+        <circle cx="234" cy="126" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="218" y="130" font-weight="700">5</text>
+        <circle cx="234" cy="154" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="218" y="158" font-weight="700">6</text>
+        <circle cx="234" cy="182" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="218" y="186" font-weight="700">7</text>
+        <circle cx="234" cy="210" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="218" y="214" font-weight="700">8</text>
+        <circle cx="234" cy="238" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="218" y="242">9</text>
+        <circle cx="234" cy="266" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="218" y="270">10</text>
+        <circle cx="234" cy="294" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="218" y="298">20</text>
+        <circle cx="234" cy="322" r="8" fill="#111" stroke="#d6a93a" stroke-width="3.5"/><text x="218" y="326">21</text>
+      </g>
+    </g>
+    <!-- ADAU1701 board edge + header -->
+    <rect x="560" y="96" width="190" height="262" rx="10" fill="#5b2d82" filter="url(#sh2)"/>
+    <text x="655" y="342" text-anchor="middle" fill="#e6d6f5" font-size="11" font-family="Segoe UI">บอร์ด ADAU1701 · เฮดเดอร์</text>
+    <rect x="596" y="130" width="22" height="186" rx="3" fill="#111"/>
+    <g font-family="Segoe UI" font-size="13" fill="#fff">
+      <rect x="600" y="140" width="14" height="14" fill="#d9b24a"/><text x="630" y="152" font-weight="700">SD</text><text x="660" y="152" fill="#e6d6f5" font-weight="400">SDA</text>
+      <rect x="600" y="176" width="14" height="14" fill="#d9b24a"/><text x="630" y="188" font-weight="700">SC</text><text x="660" y="188" fill="#e6d6f5" font-weight="400">SCL</text>
+      <rect x="600" y="212" width="14" height="14" fill="#d9b24a"/><text x="630" y="224" font-weight="700">WP</text><text x="660" y="224" fill="#e6d6f5" font-weight="400">กันเขียน</text>
+      <rect x="600" y="248" width="14" height="14" fill="#d9b24a"/><text x="630" y="260" font-weight="700">G</text><text x="660" y="260" fill="#e6d6f5" font-weight="400">GND</text>
+      <rect x="600" y="284" width="14" height="14" fill="#d9b24a"/><text x="630" y="296" font-weight="700">R</text><text x="660" y="296" fill="#e6d6f5" font-weight="400">RESET</text>
+    </g>
+    <!-- wires -->
+    <g fill="none" stroke-width="5" stroke-linecap="round">
+      <path d="M234,126 C400,126 440,147 607,147" stroke="#2f6feb"/>
+      <path d="M234,154 C400,154 440,183 607,183" stroke="#e0a100"/>
+      <path d="M234,182 C400,182 440,219 607,219" stroke="#8b5cf6"/>
+      <path d="M234,210 C400,210 440,291 607,291" stroke="#e5534b"/>
+      <path d="M76,154 C34,154 34,402 90,402 L520,402 C566,402 548,255 607,255" stroke="#3a3f45"/>
+    </g>
+    <g font-family="Segoe UI" font-size="13" font-weight="700">
+      <text x="420" y="122" fill="#2f6feb">SDA</text>
+      <text x="420" y="157" fill="#b07d00">SCL</text>
+      <text x="420" y="194" fill="#7c4ddb">WP</text>
+      <text x="420" y="240" fill="#d23b33">RST</text>
+      <text x="300" y="396" fill="#3a3f45">GND</text>
+    </g>
+  </svg>
