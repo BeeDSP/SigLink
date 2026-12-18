@@ -90,7 +90,7 @@ cd site && npx wrangler pages deploy dist --project-name siglink --branch main  
 `build_site.py` builds the packages (`dist/release-assets/SigLink-<release>-<chip>.zip`, about 11 MB each),
 writes `site/src/data/release.json` (release number, versions, zip size and SHA-256; not committed), runs
 `npm run build` in `site/` (`npm ci` first when `site/node_modules` is missing) and writes
-`site/dist/_redirects`. `--skip-site` builds the packages only. `release/release.json` holds the release
+`site/public/_redirects` (before the build, so every build copies it to `site/dist/`; git-ignored). `--skip-site` builds the packages only. `release/release.json` holds the release
 number, the boards, the site URL and the pinned esptool; `release/boards/<chip>/board.json` the board name and wiring.
 
 The site does not host the packages: every download button links the GitHub release asset
@@ -99,7 +99,7 @@ before (or right with) the site. Old `/download/<zip>` URLs redirect there (`_re
 For a site-only change, keep the released files byte-identical:
 `gh release download v<release> --repo BeeDSP/SigLink --dir <D>` then `build_site.py ... --packages-from <D>`.
 
-Every package is the same except for the firmware and `manifest.json` (chip, board, versions); `siglink-setup.ps1` reads the chip from the manifest. Each zip:
+Packages differ per board only in the firmware, `manifest.json` (chip, board, versions) and `README.txt` (board name and wiring); `siglink-setup.ps1` reads the chip from the manifest. Each zip:
 
 | In the zip | |
 |---|---|
@@ -126,8 +126,10 @@ site/functions/_middleware.js language redirect (Cloudflare Pages Functions)
 
 Pages (same slug in every language): `index` (landing), `start/requirements`, `guide/*`, `wiki/wine`.
 Adding a page: create the MDX file in `site/src/content/docs/` and the same path under `en/` and `th/`
-(a missing Thai page falls back to Vietnamese), add it to the sidebar in `site/astro.config.mjs` and its
-title to the i18n strings, then run `npm run check-i18n` (lists pages missing in a language).
+(a missing Thai page falls back to Vietnamese). Sidebar titles come from each language's frontmatter `title`,
+so nothing goes into the i18n strings. A `guide/*` page needs one line in the Guide list of
+`site/astro.config.mjs`; a `wiki/*` page needs none (the Wiki group autogenerates from `wiki/`). Then run
+`npm run check-i18n` (lists pages missing in a language).
 
 ```
 cd site && npm ci && npm run dev          # local preview (sample release data)

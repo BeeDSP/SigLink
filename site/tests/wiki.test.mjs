@@ -7,6 +7,10 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { html, plain, exists, assertInternalLinksResolve } from './helpers.mjs';
 
+const NEEDS_RELEASE = { '': /bản phát hành sau/, en: /next SigLink release/, th: /รุ่นถัดไป/ };
+const FIRMWARE = { '': /-FirmwareOnly/, en: /-FirmwareOnly/, th: /-FirmwareOnly/ };
+const CLOSE = { '': /đóng SigmaStudio/, en: /close SigmaStudio/, th: /ปิด SigmaStudio/ };
+
 const CAUTION = { '': /chưa được test trên phần cứng/, en: /untested on hardware/i, th: /ฮาร์ดแวร์/ };
 
 for (const [lang, re] of Object.entries(CAUTION)) {
@@ -18,7 +22,12 @@ for (const [lang, re] of Object.entries(CAUTION)) {
     const text = plain(main);
     const firstAside = main.indexOf('starlight-aside');
     assert.ok(firstAside >= 0 && /starlight-aside--caution/.test(main.slice(firstAside - 40, firstAside + 80)), 'caution aside');
-    assert.match(plain(main.slice(firstAside, firstAside + 900)), re);
+    const asideText = plain(main.slice(firstAside, main.indexOf('</aside>', firstAside)));
+    assert.match(asideText, re);
+    assert.match(asideText, NEEDS_RELEASE[lang], 'version requirement in the aside');
+    assert.match(asideText, /0\.3\.0/);
+    assert.match(text, FIRMWARE[lang], 'firmware note');
+    assert.match(text, CLOSE[lang], 'close SigmaStudio before editing addins.xml');
     assert.ok(main.indexOf('<h2') > firstAside, 'aside precedes first heading');
     for (const s of ['dotnet472', 'gdiplus', 'cu.usbmodem', 'HKLM\\Software\\Wine\\Ports', 'addins.xml'])
       assert.ok(text.includes(s), `${page}: ${s}`);
@@ -34,11 +43,14 @@ test('check-i18n lists a root page missing its en file', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'i18n-'));
   try {
     cpSync(root, tmp, { recursive: true });
-    const clean = execFileSync('node', ['scripts/check-i18n.mjs', tmp], { encoding: 'utf8' });
-    assert.equal(clean.trim(), '');
+    const before = execFileSync('node', ['scripts/check-i18n.mjs', tmp], { encoding: 'utf8' });
     rmSync(join(tmp, 'en/wiki/wine.mdx'));
     const out = execFileSync('node', ['scripts/check-i18n.mjs', tmp], { encoding: 'utf8' });
     assert.match(out, /^missing en: wiki\/wine$/m);
     assert.ok(!/missing th/.test(out));
+    // delta only: pages already missing in the real tree must not matter
+    const added = out.split('\n').filter((l) => l && !before.split('\n').includes(l));
+    assert.deepEqual(added, ['missing en: wiki/wine']);
+    assert.deepEqual(before.split('\n').filter((l) => l && !out.split('\n').includes(l)), []);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });

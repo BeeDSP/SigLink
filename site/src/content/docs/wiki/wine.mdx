@@ -6,7 +6,9 @@ description: "Chạy SigmaStudio và plugin SigLink bằng Wine trên Linux ho�
 import { Aside } from '@astrojs/starlight/components';
 
 <Aside type="caution" title="Chưa test trên phần cứng">
-Hỗ trợ Wine **chưa được test trên phần cứng**: phần thay đổi trong plugin đã được build nhưng chưa từng chạy thật. Trang này là hướng dẫn để thử, không phải cam kết rằng nó hoạt động.
+Hỗ trợ Wine **chưa được test trên phần cứng**: phần thay đổi trong plugin mới chỉ được build, chưa từng chạy thật. Trang này là hướng dẫn để thử, không phải cam kết rằng nó hoạt động.
+
+**Yêu cầu bản phát hành sau:** việc dò cổng COM trên Wine và dòng log tương ứng chỉ có trong plugin mới hơn 0.3.0. Bản tải về hiện tại (v0.4.0, plugin 0.3.0) **chưa có** phần này; cần chờ bản SigLink tiếp theo.
 </Aside>
 
 Trang này dành cho ai muốn dùng SigmaStudio và SigLink trên Linux hoặc macOS qua Wine. SigmaStudio có kênh TCP/IP riêng (TCPIP1701) nhưng nó còn lỗi nên SigLink **không** dùng và không khuyên dùng; khi chạy trên Wine, hãy dùng kênh COM của SigLink.
@@ -46,6 +48,11 @@ Làm giống `install.bat` trên Windows: thêm một dòng vào file
 ```
 
 rồi chép `SigLink.dll` vào `<prefix>/drive_c/SigLink/`. Đường dẫn `Z:\...` trỏ tới ổ đĩa của máy chủ cũng dùng được.
+
+Lưu ý:
+
+- Board ESP32 vẫn cần firmware SigLink. Chạy `install.bat -FirmwareOnly` một lần trên một máy Windows để nạp firmware cho board (bỏ qua bước cài plugin).
+- Hãy khởi động SigmaStudio một lần để file `addins.xml` được tạo ra, và **đóng SigmaStudio** trước khi sửa `addins.xml` (nó ghi đè file này khi thoát).
 
 ## Cần thử gì và báo lại gì
 

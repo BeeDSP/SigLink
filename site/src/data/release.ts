@@ -25,9 +25,10 @@ export type Release = {
 const file = (name: string) => join(process.cwd(), 'src', 'data', name);
 const read = (name: string): Release => JSON.parse(readFileSync(file(name), 'utf8'));
 
-/** release.json if present; sample data only in `astro dev` or with SIGLINK_RELEASE_SAMPLE=1. */
+/** SIGLINK_RELEASE_SAMPLE=1 forces the sample; else release.json; else the sample in `astro dev` only. */
 export function getRelease(): Release {
+  if (process.env.SIGLINK_RELEASE_SAMPLE === '1') return read('release.sample.json');
   if (existsSync(file('release.json'))) return read('release.json');
-  if (import.meta.env.DEV || process.env.SIGLINK_RELEASE_SAMPLE === '1') return read('release.sample.json');
+  if (import.meta.env.DEV) return read('release.sample.json');
   throw new Error('site/src/data/release.json is missing (run release/build_site.py); set SIGLINK_RELEASE_SAMPLE=1 for sample data');
 }

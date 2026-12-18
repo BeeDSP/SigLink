@@ -20,3 +20,5 @@
 .siglink-btn { display: inline-block; background: var(--sl-color-accent); color: #fff; padding: .5rem 1rem; border-radius: 8px; text-decoration: none; font-weight: 600; }
 .siglink-btn.alt { background: transparent; color: var(--sl-color-accent-high); border: 2px solid var(--sl-color-accent); }
 .siglink-download .meta { font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); word-break: break-all; }
+/* dark mode: white on #5b9dff is ~2.7:1; dark text on it is ~7:1 (WCAG AA needs 4.5:1) */
+:root[data-theme='dark'] .siglink-btn:not(.alt) { color: #0b1220; }

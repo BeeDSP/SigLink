@@ -163,7 +163,7 @@ def mb(n):
 
 
 def build_site(cfg, built, repo):
-    """release.json for the site (shape: site/src/data/release.ts), then astro build, then _redirects."""
+    """release.json for the site (shape: site/src/data/release.ts), _redirects (site/public), then astro build."""
     data = {
         'release': cfg['release'],
         'sigmaStudioVersion': cfg['sigmaStudioVersion'],
@@ -173,6 +173,11 @@ def build_site(cfg, built, repo):
     }
     step('site/src/data/release.json')
     write(os.path.join(SITE, 'src', 'data', 'release.json'), json.dumps(data, indent=2, ensure_ascii=False) + '\n')
+    # The first deployments hosted the zips under /download/: keep those URLs working.
+    # Written to public/ so that every build (also a later `npm run build`) copies it into dist/.
+    redirects = ['/download/%s %s 302' % (b['zipName'], b['zipUrl']) for b in built]
+    redirects.append('/download/* https://github.com/%s/releases 302' % repo)
+    write(os.path.join(SITE, 'public', '_redirects'), '\n'.join(redirects) + '\n')
     npm = shutil.which('npm') or shutil.which('npm.cmd')
     if not npm:
         sys.exit('npm not found: install Node.js to build the site (or pass --skip-site)')
@@ -184,10 +189,6 @@ def build_site(cfg, built, repo):
     step('npm run build (site/)')
     if subprocess.run([npm, 'run', 'build'], cwd=SITE, env=env).returncode != 0:
         sys.exit('site build failed')
-    # The first deployments hosted the zips under /download/: keep those URLs working.
-    redirects = ['/download/%s %s 302' % (b['zipName'], b['zipUrl']) for b in built]
-    redirects.append('/download/* https://github.com/%s/releases 302' % repo)
-    write(os.path.join(SITE, 'dist', '_redirects'), '\n'.join(redirects) + '\n')
 
 
 def main():
