@@ -1,0 +1,8 @@
+---
+// Tabs for text that differs per board. Use <TabItem label="ESP32-C3"> then <TabItem label="ESP32-S2">.
+// The choice is synced across tab groups and pages (localStorage) and preselected by ?board=.
+import { Tabs } from '@astrojs/starlight/components';
+import boardFromQuery from '../scripts/board-from-query.ts?raw';
+---
+<script is:inline set:html={boardFromQuery} />
+<Tabs syncKey="board"><slot /></Tabs>

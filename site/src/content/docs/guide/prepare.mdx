@@ -1,5 +1,76 @@
 ---
 title: Chuẩn bị
+description: "Bước 1–2: chọn board ESP32-C3 SuperMini hoặc ESP32-S2 Mini, tải bộ cài SigLink, rồi cài SigmaStudio 4.7 (64-bit) và mở nó một lần."
 ---
 
-Placeholder.
+import { TabItem, Aside } from '@astrojs/starlight/components';
+import BoardTabs from '../../../components/BoardTabs.astro';
+import Download from '../../../components/Download.astro';
+
+## 1. Chuẩn bị board ESP32
+
+<BoardTabs>
+<TabItem label="ESP32-C3">
+
+**Tải bộ cài cho ESP32-C3 SuperMini**
+
+<Download chip="esp32c3" />
+
+Giải nén cả file zip ra một thư mục rồi làm theo các bước tiếp theo.
+
+**Chuẩn bị ESP32-C3 SuperMini**
+
+SigLink dùng board **ESP32-C3 SuperMini** (cổng USB-C, 16 chân hai bên).
+
+Tên chân được in ở **mặt sau** của board. Lật board lại, để cổng USB-C hướng lên trên, bạn sẽ thấy như hình dưới. SigLink dùng **5 chân**: bốn chân liền nhau **5, 6, 7, 8** ở cột bên phải và chân **G** (GND) ở cột bên trái.
+
+![Sơ đồ chân ESP32-C3 SuperMini, mặt sau](/guide/esp32c3-pins.vi.svg)
+
+Hình vẽ mô phỏng mặt sau board SuperMini (mặt có in tên chân), USB-C ở trên.
+
+<Aside type="tip" title="Không cần nạp gì trước">
+Board mới mua (hoặc đang chạy chương trình khác) đều được. [Bước 5](/guide/install/) sẽ tự nạp firmware SigLink.
+</Aside>
+
+</TabItem>
+<TabItem label="ESP32-S2">
+
+**Tải bộ cài cho ESP32-S2 Mini**
+
+<Download chip="esp32s2" />
+
+Giải nén cả file zip ra một thư mục rồi làm theo các bước tiếp theo.
+
+**Chuẩn bị ESP32-S2 Mini**
+
+Bản này dùng board **ESP32-S2 Mini** của Wemos/Lolin: cổng USB-C, mỗi bên hai hàng chân (32 chân), mặt sau in chữ `S2 Mini V1.0.0 WEMOS.CC`. Board này có cổng USB nối thẳng vào chip ESP32-S2, nên không cần chip nạp hay driver riêng.
+
+Tên chân được in ở **mặt sau** theo từng cặp, ví dụ `35/36`: số trước là lỗ ở **hàng ngoài**, số sau là lỗ ở **hàng trong**. Lật board lại cho cổng USB-C quay **xuống dưới** (như hình). SigLink dùng **5 lỗ liền nhau ở hàng ngoài bên trái**: **35, 33, 18, 16, GND**.
+
+![Sơ đồ chân ESP32-S2 Mini, mặt sau, USB-C ở dưới](/guide/esp32s2-pins.vi.svg)
+
+Hình vẽ mô phỏng mặt sau board S2 Mini (mặt có in tên chân), USB-C ở dưới. Vòng tròn màu là 5 lỗ cần nối, đều ở hàng ngoài cùng bên trái.
+
+<Aside type="caution" title="Hàn chân trước">
+S2 Mini thường được bán kèm header rời. Hàn ít nhất 5 lỗ trên (hoặc cả hàng ngoài bên trái) rồi mới cắm dây. Nên hàn header ở mặt trước, để mặt sau có tên chân vẫn nhìn thấy được.
+</Aside>
+
+<Aside type="tip" title="Hai nút trên board">
+Mặt trước có hai nút **0** và **RST**. Chỉ cần đến chúng ở lần nạp đầu tiên, nếu board đang chạy firmware khác ([bước 5](/guide/install/)). Từ lần sau bộ cài tự chuyển board sang chế độ nạp.
+</Aside>
+
+</TabItem>
+</BoardTabs>
+
+## 2. Cài SigmaStudio 4.7
+
+1. Tải bộ cài SigmaStudio 4.7 (64-bit) từ Analog Devices:<br />
+   <a class="siglink-btn alt" href="https://www.analog.com/media/en/dsp-hardware-software/software-modules/adi_sigmastudio-rel4.7-x64.exe">Tải adi_sigmastudio-rel4.7-x64.exe</a>
+2. Chạy file vừa tải, bấm **Next** theo các bước mặc định cho đến khi xong.
+3. **Mở SigmaStudio một lần rồi đóng lại.** Lần mở đầu tiên SigmaStudio mới tạo danh sách plugin; bộ cài SigLink cần danh sách này.
+
+<Aside type="caution" title="Đúng phiên bản 4.7">
+SigLink được làm và kiểm tra với SigmaStudio 4.7. Các bản khác chưa được hỗ trợ.
+</Aside>
+
+Bước tiếp theo: [3. Nối dây](/guide/wiring/).

@@ -1,5 +1,42 @@
 ---
 title: Cài đặt
+description: "Bước 5: chạy install.bat để cài plugin SigLink vào SigmaStudio 4.7 và nạp firmware cho ESP32-C3 hoặc ESP32-S2, rồi kiểm tra dây tới ADAU1701."
 ---
 
-Placeholder.
+import { TabItem } from '@astrojs/starlight/components';
+import BoardTabs from '../../../components/BoardTabs.astro';
+import InstallConsole from '../../../components/InstallConsole.astro';
+
+## 5. Chạy install.bat
+
+1. **Đóng SigmaStudio** nếu đang mở.
+2. Trong thư mục bộ cài (đã giải nén, không chạy từ bên trong file zip), double-click `install.bat`.
+3. Nếu Windows hiện **Windows protected your PC**: bấm **More info** › **Run anyway**.
+4. Chờ khoảng 15 giây. Bộ cài làm hai việc theo thứ tự: **cài plugin** vào SigmaStudio, rồi **nạp firmware** cho ESP32-C3 / ESP32-S2 và kiểm tra dây.
+
+<BoardTabs>
+<TabItem label="ESP32-C3">
+
+<InstallConsole chip="esp32c3" />
+
+</TabItem>
+<TabItem label="ESP32-S2">
+
+<InstallConsole chip="esp32s2" />
+
+- **Lần nạp đầu tiên** (S2 Mini mới mua, hoặc đang chạy firmware khác): bộ cài hiện `Put the S2 Mini in download mode by hand` như hình trên. Giữ nút **0**, bấm rồi thả nút **RST**, sau đó thả nút **0**. Windows hiện thêm một cổng COM mới (chế độ nạp, như `COM7` ở hình trên), bộ cài tự tìm thấy và nạp tiếp. Bạn có 60 giây để bấm.
+- **Các lần sau** (board đã có SigLink): bộ cài tự chuyển board sang chế độ nạp, không cần bấm nút.
+- Sau khi nạp, nếu bộ cài hiện `Press the RST button on the S2 Mini once`, bấm nút **RST** một lần (hoặc rút cáp ra cắm lại).
+- Ở chế độ nạp và khi chạy SigLink, board dùng hai cổng COM khác nhau. Đó là chuyện bình thường.
+
+</TabItem>
+</BoardTabs>
+
+Kết quả khi mọi thứ ổn: các dòng `OK` màu xanh. Hai dòng cuối xác nhận đã đấu dây đúng (DSP ở 0x34, EEPROM ở 0x50).
+
+- Nếu board **đã có đúng bản firmware này**, bộ cài hỏi `Flash it again anyway? [y/N]`. Bấm <kbd>Enter</kbd> để bỏ qua (không cần nạp lại).
+- Nếu cắm **nhiều ESP32-C3 / ESP32-S2**, bộ cài cho chọn board cần nạp.
+- Dòng màu vàng `WARN No ADAU1701 at I2C 0x34`: firmware đã nạp xong nhưng chưa thấy DSP. Kiểm tra nguồn board ADAU1701 và dây SD/SC/G ([bước 3](/guide/wiring/)), rồi chạy lại `install.bat`.
+- Dòng màu đỏ `FAILED: …` luôn kèm hướng dẫn cách xử lý; xem thêm [Sự cố thường gặp](/guide/troubleshooting/).
+
+Bước tiếp theo: [6. Thêm ADAU1701 và SigLink vào project](/guide/sigmastudio/).

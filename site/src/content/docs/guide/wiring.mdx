@@ -1,5 +1,68 @@
 ---
 title: Đấu dây
+description: "Bước 3–4: nối 5 dây SD, SC, WP, G, R từ board ESP32-C3 hoặc ESP32-S2 sang header của board ADAU1701, rồi cắm USB và cấp nguồn."
 ---
 
-Placeholder.
+import { TabItem, Aside } from '@astrojs/starlight/components';
+import BoardTabs from '../../../components/BoardTabs.astro';
+
+## 3. Nối dây
+
+Board ADAU1701 có header 5 chân. Đọc từ trên xuống: **SD** (SDA), **SC** (SCL), **WP** (chống ghi EEPROM), **G** (GND), **R** (RESET).
+
+<BoardTabs>
+<TabItem label="ESP32-C3">
+
+![Sơ đồ nối dây ESP32-C3 SuperMini sang ADAU1701](/guide/esp32c3-wiring.vi.svg)
+
+| ESP32-C3 (chân) | Board ADAU1701 | Tín hiệu |
+| --- | --- | --- |
+| **5** (GPIO5) | **SD** | I2C SDA |
+| **6** (GPIO6) | **SC** | I2C SCL |
+| **7** (GPIO7) | **WP** | Chống ghi EEPROM |
+| **G** | **G** | GND chung |
+| **8** (GPIO8) | **R** | RESET của DSP |
+
+<Aside type="danger" title="Không nối nguồn giữa hai board">
+Chỉ nối 5 dây trên. **Không** nối 5V hay 3.3 của ESP32-C3 sang board ADAU1701: ESP32-C3 lấy nguồn từ USB, board ADAU1701 dùng nguồn riêng của nó. Dây G là bắt buộc (mass chung).
+</Aside>
+
+<Aside type="tip" title="Mẹo">
+Bốn chân 5–6–7–8 nằm liền nhau, cùng thứ tự với SD–SC–WP rồi R ở header, nên dễ cắm một dải dây. Dây G đi riêng sang cột bên kia.
+</Aside>
+
+</TabItem>
+<TabItem label="ESP32-S2">
+
+![Sơ đồ nối dây ESP32-S2 Mini sang ADAU1701](/guide/esp32s2-wiring.vi.svg)
+
+| ESP32-S2 Mini (chân) | Board ADAU1701 | Tín hiệu |
+| --- | --- | --- |
+| **35** (GPIO35) | **SD** | I2C SDA |
+| **33** (GPIO33) | **SC** | I2C SCL |
+| **18** (GPIO18) | **WP** | Chống ghi EEPROM |
+| **GND** | **G** | GND chung |
+| **16** (GPIO16) | **R** | RESET của DSP |
+
+<Aside type="danger" title="Không nối nguồn giữa hai board">
+Chỉ nối 5 dây trên. **Không** nối VBUS hay 3V3 của S2 Mini sang board ADAU1701: S2 Mini lấy nguồn từ USB, board ADAU1701 dùng nguồn riêng của nó. Dây G là bắt buộc (mass chung).
+</Aside>
+
+<Aside type="tip" title="Mẹo">
+Năm lỗ 35–33–18–16–GND nằm liền nhau ở hàng ngoài bên trái. Ba dây đầu đi đúng thứ tự SD–SC–WP của header; hai dây cuối đổi chỗ cho nhau: lỗ **16** sang **R**, lỗ **GND** sang **G**.
+</Aside>
+
+<Aside type="caution" title="Đừng dùng chân 15">
+Chân 15 nối với đèn LED trên board. Nếu nối nó vào RESET, đèn sẽ kéo RESET xuống thấp và DSP có thể bị reset.
+</Aside>
+
+</TabItem>
+</BoardTabs>
+
+## 4. Cắm ESP32-C3 / ESP32-S2 vào máy tính & cấp nguồn ADAU1701
+
+1. Cắm ESP32-C3 / ESP32-S2 vào máy tính bằng cáp USB-C **có truyền dữ liệu**.
+2. Cấp nguồn cho board ADAU1701 như bình thường (adapter / nguồn của board).
+3. (Tuỳ chọn) Mở **Device Manager** › **Ports (COM & LPT)**: phải thấy `USB Serial Device (COMx)`. Windows tự nhận, không cần cài driver.
+
+Bước tiếp theo: [5. Chạy install.bat](/guide/install/).

@@ -1,5 +1,33 @@
 ---
 title: Yêu cầu
+description: "Chuẩn bị gì để dùng SigLink: board ESP32-C3 hoặc ESP32-S2, board ADAU1701 có header 5 chân, 5 dây dupont, cáp USB-C có data và máy tính Windows 10/11 64-bit."
 ---
 
-Placeholder.
+import { CardGrid, Card } from '@astrojs/starlight/components';
+
+SigLink thay cho mạch nạp USBi: một board ESP32-C3 / ESP32-S2 giá rẻ cắm vào máy tính, nối 5 dây sang board ADAU1701, và một plugin cho SigmaStudio. Bạn dùng SigmaStudio như bình thường: Link-Compile-Download, kéo slider, Readback, và ghi chương trình vào EEPROM để DSP tự chạy khi bật nguồn.
+
+## Bạn cần gì
+
+<CardGrid>
+  <Card title="Board ESP32-C3 SuperMini hoặc ESP32-S2 Mini">
+    Chưa cần nạp gì sẵn, bộ cài sẽ nạp firmware.
+  </Card>
+  <Card title="Board ADAU1701">
+    Loại có header 5 chân `SD SC WP G R` và EEPROM self-boot.
+  </Card>
+  <Card title="5 dây cắm (dupont)">
+    Cái–cái hoặc theo header của bạn, càng ngắn càng tốt (\< 20 cm).
+  </Card>
+  <Card title="Cáp USB-C có truyền dữ liệu">
+    Cáp chỉ sạc sẽ không nhận được board.
+  </Card>
+  <Card title="Máy tính Windows 10/11 64-bit">
+    Không cần cài Python hay ESP-IDF.
+  </Card>
+  <Card title="Bộ cài SigLink">
+    Tải bằng nút ở trang [Chuẩn bị](/guide/prepare/), giải nén ra một thư mục có `install.bat`.
+  </Card>
+</CardGrid>
+
+Bước tiếp theo: [1. Chuẩn bị board và tải bộ cài](/guide/prepare/).

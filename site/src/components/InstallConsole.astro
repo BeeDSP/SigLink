@@ -1,0 +1,51 @@
+---
+// What install.bat prints for a board (the program output is English in every language).
+import { Code } from '@astrojs/starlight/components';
+import { getRelease } from '../data/release';
+const { chip } = Astro.props as { chip: 'esp32c3' | 'esp32s2' };
+const rel = getRelease();
+const b = rel.boards.find((x) => x.chip === chip);
+if (!b) throw new Error(`InstallConsole: unknown chip ${chip}`);
+const fw = b.firmwareVersion;
+const head = `SigLink ${rel.release}  (plugin ${b.pluginVersion}, firmware ${fw})
+   OK   package files verified
+
+== Plugin -> SigmaStudio ${rel.sigmaStudioVersion}
+   OK   copied SigLink.dll ${b.pluginVersion} to C:\\Users\\…\\AppData\\Local\\SigLink\\plugin
+   OK   registered in addins.xml (backup: addins.xml.siglink-backup)
+`;
+const firmware = {
+  esp32c3: `== Firmware ${fw} -> ESP32-C3 SuperMini
+   board: COM3
+   no SigLink firmware on it yet (or it does not answer)
+   flashing (about 15 s)...
+esptool.py … Chip is ESP32-C3 … Hard resetting via RTS pin...
+   OK   flashed
+   waiting for the bridge to restart...
+   OK   bridge answers: SigLink fw ${fw} on COM3 (caps 0x0003)
+   OK   ADAU1701 answers at I2C 0x34
+   OK   self-boot EEPROM answers at I2C 0x50`,
+  esp32s2: `== Firmware ${fw} -> ESP32-S2 Mini
+   no SigLink ESP32-S2 found
+
+   Put the S2 Mini in download mode by hand:
+     1. hold the button marked 0
+     2. press and release the button marked RST
+     3. release 0
+   Waiting up to 60 s for it (Ctrl+C to quit)...
+   OK   download mode on COM7
+   flashing (about 20 s)...
+esptool.py … Chip is ESP32-S2 … Hard resetting with a watchdog...
+   OK   flashed
+   waiting for the bridge to start...
+   OK   bridge answers: SigLink fw ${fw} on COM6 (caps 0x0003)
+   OK   ADAU1701 answers at I2C 0x34
+   OK   self-boot EEPROM answers at I2C 0x50`,
+}[chip];
+const tail = `
+Done. Next: open index.en.html (English) or index.html (Vietnamese) in this folder, step 6 onwards.
+In SigmaStudio: Hardware Configuration > Tree ToolBox > Communication Channels >
+"SigLink (ESP32-C3 USB)" (the same channel for every board), then wire it to the ADAU1701 block.
+Press any key to continue . . .`;
+---
+<Code code={`${head}\n${firmware}\n${tail}`} lang="text" title="C:\\Windows\\System32\\cmd.exe" />

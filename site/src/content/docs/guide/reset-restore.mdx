@@ -1,5 +1,30 @@
 ---
 title: Reset và khôi phục
+description: "Hai nút Reset DSP và Restore trên khối SigLink: khởi động lại ADAU1701 và ghi file .bin (bản Backup hoặc E2Prom.bin) vào EEPROM."
 ---
 
-Placeholder.
+import { Aside } from '@astrojs/starlight/components';
+
+## Hai nút còn lại: Reset DSP & Restore
+
+### Reset DSP
+
+Kéo chân RESET của ADAU1701 xuống trong chốc lát (qua dây **R**). DSP khởi động lại như vừa bật nguồn: xoá RAM, rồi tự nạp chương trình từ EEPROM nếu board ở chế độ self-boot. Dùng khi muốn kiểm tra chương trình trong EEPROM, hoặc đưa DSP về trạng thái ban đầu mà không cần rút nguồn.
+
+### Restore
+
+Ghi một file `.bin` vào EEPROM. Dùng để **khôi phục bản Backup** ([bước 7](/guide/sigmastudio/#7-backup-eeprom)), hoặc nạp file `E2Prom.bin` / `E2Prom.Hex` do SigmaStudio xuất ra.
+
+1. Bấm **Restore**, chọn file `.bin` (hoặc `.hex`), xác nhận **OK**.
+2. SigLink chỉ ghi những phần khác với nội dung hiện tại, rồi đọc lại toàn bộ để kiểm tra. 16 KB mất khoảng 2–3 giây.
+3. Bấm **Reset DSP** để DSP chạy chương trình vừa khôi phục.
+
+```text title="SigLink"
+EEPROM restored and verified (16384 bytes, 512 page(s) changed).
+
+[ OK ]
+```
+
+<Aside type="tip" title="Bị ngắt giữa chừng?">
+Nếu Restore / Write Program báo lỗi giữa chừng (rút cáp, mất nguồn…), EEPROM mới được ghi một phần. Chỉ cần bấm lại: lần sau chỉ ghi tiếp những phần còn khác.
+</Aside>

@@ -1,5 +1,42 @@
 ---
 title: Khắc phục sự cố
+description: "Các lỗi thường gặp khi chạy install.bat và dùng SigLink trong SigmaStudio (FAILED, Not connected, WARN No ADAU1701 at I2C 0x34...) và cách xử lý."
 ---
 
-Placeholder.
+import { TabItem } from '@astrojs/starlight/components';
+import BoardTabs from '../../../components/BoardTabs.astro';
+
+## Sự cố thường gặp
+
+| Hiện tượng | Cách xử lý |
+| --- | --- |
+| `FAILED: … add-in list not found` | Chưa mở SigmaStudio 4.7 lần nào. Mở SigmaStudio, đóng lại, chạy lại `install.bat`. |
+| `FAILED: No ESP32-C3 / ESP32-S2 found` | Kiểm tra cáp USB-C (phải có data), thử cổng USB khác, xem Device Manager có `USB Serial Device (COMx)`. |
+| `FAILED: COMx is in use by another program` | Đóng SigmaStudio và các chương trình dùng cổng COM (Arduino IDE, serial monitor…), chạy lại. |
+| `FAILED: install.bat was started from inside the zip` | Giải nén toàn bộ file zip (chuột phải › **Extract All…**) rồi chạy `install.bat` trong thư mục đã giải nén. |
+| **Write Program** báo `Nothing to write yet` | Chưa có lần Link Compile Download nào qua SigLink kể từ khi mở project. Bấm <kbd>F7</kbd> rồi bấm lại Write Program. |
+| Khối SigLink báo `Not connected` | Cắm lại cáp USB; đóng các chương trình khác đang mở cổng COM của ESP32-C3 / ESP32-S2. |
+| `WARN No ADAU1701 at I2C 0x34` / Download báo lỗi giao tiếp | Board ADAU1701 chưa có nguồn, hoặc sai dây SD/SC/G. Kiểm tra lại [bước 3](/guide/wiring/). |
+| `WARN I2C bus stuck low` | Board ADAU1701 chưa cấp nguồn, hoặc đảo dây SD/SC. |
+
+### Lỗi khi nạp firmware (theo board)
+
+<BoardTabs>
+<TabItem label="ESP32-C3">
+
+| Hiện tượng | Cách xử lý |
+| --- | --- |
+| `esptool failed` | Giữ nút **BOOT** trên ESP32-C3, cắm cáp vào, thả nút, rồi chạy lại `install.bat`. |
+
+</TabItem>
+<TabItem label="ESP32-S2">
+
+| Hiện tượng | Cách xử lý |
+| --- | --- |
+| `esptool failed` / `No ESP32-S2 in download mode` | Dùng cáp USB-C có truyền dữ liệu, cắm thẳng vào S2 Mini. Giữ nút **0**, bấm rồi thả **RST**, thả **0**, rồi chạy `install.bat -FirmwareOnly`. |
+| `The board did not answer after flashing` | Bấm nút **RST** trên S2 Mini (hoặc rút cáp ra cắm lại), rồi chạy `install.bat -FirmwareOnly` để kiểm tra lại. |
+
+</TabItem>
+</BoardTabs>
+
+Nhật ký chi tiết của plugin nằm ở `%LOCALAPPDATA%\SigLink\log.txt` (dán đường dẫn này vào thanh địa chỉ của File Explorer). Gửi kèm file này khi cần hỗ trợ.

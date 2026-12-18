@@ -1,5 +1,141 @@
 ---
 title: SigmaStudio
+description: "Bước 6–10: thêm ADAU1701 và SigLink vào project SigmaStudio, backup EEPROM, tạo mạch Input → Volume → Output, Link Compile Download và Write Program."
 ---
 
-Placeholder.
+import { Aside, Badge } from '@astrojs/starlight/components';
+import { getRelease } from '../../../data/release';
+
+export const fw = getRelease().boards[0].firmwareVersion;
+
+## 6. Thêm ADAU1701 và SigLink vào project
+
+1. Mở SigmaStudio, tạo project mới: **File** › **New Project** (<kbd>Ctrl</kbd>+<kbd>N</kbd>). Tab **Hardware Configuration** hiện ra.
+2. Trong **Tree ToolBox** bên trái, mở `Processors (ICs / DSPs)` và kéo **ADAU1701** vào vùng làm việc.
+3. Mở `Communication Channels`, kéo **SigLink (ESP32-C3 USB)** (ở cuối danh sách) vào vùng làm việc. Tên khối có chữ **ESP32-C3**, nhưng khối này dùng chung cho mọi board SigLink, kể cả ESP32-S2.
+
+![Tree ToolBox, nhóm Processors có ADAU1701](/guide/toolbox-processors.png)
+
+Processors (ICs / DSPs) › **ADAU1701**
+
+![Tree ToolBox, nhóm Communication Channels có SigLink](/guide/toolbox-channels.png)
+
+Communication Channels › **SigLink (ESP32-C3 USB)** ở cuối
+
+4. **Nối hai khối:** rê chuột từ chấm **xanh dương** bên phải khối SigLink sang chấm **xanh lá** bên trái khối ADAU1701.
+5. Khối SigLink hiện dòng chữ xanh <code>SigLink fw {fw} (COM3)</code> nghĩa là đã kết nối được với ESP32-C3 / ESP32-S2.
+
+![Khối SigLink nối với ADAU1701 trong Hardware Configuration](/guide/hw-wired.png)
+
+Rê chuột giữa hai chấm khoanh đỏ để nối. Dòng chữ xanh (khung đỏ) cho biết SigLink đã kết nối.
+
+| Dòng trạng thái trên khối | Ý nghĩa |
+| --- | --- |
+| <code>SigLink fw {fw} (COM3)</code> (xanh) | Đã kết nối, sẵn sàng. |
+| `Not connected` (xám) | Chưa thấy ESP32-C3 / ESP32-S2: kiểm tra cáp USB. Rút ra cắm lại là khối tự kết nối lại (1–2 giây), không cần mở lại SigmaStudio. |
+| `Backup 45%`, `Restore: writing 30%` (cam) | Đang chạy một thao tác EEPROM, chờ xong. |
+| `DSP: other project` (cam) | Bạn mở nhiều project cùng lúc và DSP đang chạy chương trình của project khác. Chạy Link Compile Download ở project này trước khi chỉnh. |
+
+## 7. Backup EEPROM
+
+<Badge text="QUAN TRỌNG" variant="caution" />
+
+EEPROM trên board ADAU1701 đang chứa chương trình mà DSP tự chạy khi bật nguồn (thường là chương trình của nhà sản xuất). Bước 10 sẽ ghi đè nó. **Hãy lưu lại một bản trước** để có thể khôi phục bất cứ lúc nào.
+
+1. Trên khối SigLink, bấm **Backup**.
+2. Chọn nơi lưu file `SigLink-EEPROM-….bin` (tên có sẵn ngày giờ) và bấm **Save**.
+3. Chờ vài giây (dòng trạng thái chạy `Backup …%`), rồi bấm **OK** ở thông báo hoàn tất.
+
+```text title="SigLink"
+EEPROM backed up: 16384 bytes (16 KB detected)
+C:\Users\…\Documents\SigLink-EEPROM-20261215-224500.bin
+
+[ OK ]
+```
+
+Dung lượng EEPROM được tự nhận (ví dụ 16 KB với chip 24C128).
+
+<Aside type="caution" title="Cất file backup cẩn thận">
+Copy file `.bin` sang chỗ an toàn (Google Drive, USB…). Đây là cách duy nhất để đưa board về đúng như lúc mua.
+</Aside>
+
+## 8. Tạo một mạch đơn giản: Input → Volume → Output
+
+1. Chuyển sang tab **Schematic** (cạnh tab Hardware Configuration).
+2. Trong Tree ToolBox, dưới `(IC 1) ADAU1701`, kéo vào vùng làm việc lần lượt:
+   - `IO › Input › Input`
+   - `Volume Controls › Adjustable Gain › Single/Multiple Controls › No Slew (Standard) › Single Volume`
+   - `IO › Output › Output`
+3. Nối dây: chấm xanh dương của kênh **0** ở khối **Input1** → chấm xanh lá bên trái **Single 1**; chấm xanh dương bên phải **Single 1** → chấm xanh lá của **Output1** (`DAC0`).
+
+![Tree ToolBox trong tab Schematic, đã mở các nhóm IO và Volume Controls](/guide/toolbox-schematic.png)
+
+Ba khối cần kéo (khung đỏ) trong Tree ToolBox.
+
+![Schematic Input1 nối Single 1 nối Output1](/guide/schematic-wired.png)
+
+Kết quả: Input1 (kênh 0) → Single 1 → Output1 (DAC0).
+
+## 9. Link Compile Download
+
+1. Bấm <kbd>F7</kbd>, hoặc menu `Action › Link Compile Download`.
+2. Sau khoảng nửa giây, thanh trạng thái góc dưới phải hiện **Active: Downloaded**. Chương trình đã chạy trên DSP.
+3. Kéo thanh trượt của **Single 1**: âm lượng thay đổi ngay. Mỗi lần kéo, SigLink gửi giá trị mới xuống DSP.
+
+![Menu Action, mục Link Compile Download F7](/guide/action-menu.png)
+
+Menu Action › Link Compile Download (F7).
+
+![Thanh trạng thái Active: Downloaded](/guide/status-downloaded.png)
+
+Thanh trạng thái sau khi nạp.
+
+![Cửa sổ Capture liệt kê các Block Write khi download](/guide/capture-downloaded.png)
+
+Cửa sổ **Capture** liệt kê những gì đã gửi xuống DSP (thanh ghi, Program Data, Param…).
+
+<Aside type="tip" title="Chương trình này chỉ nằm trong RAM">
+Tắt nguồn board ADAU1701 là mất. Muốn DSP tự chạy chương trình này khi bật nguồn, làm tiếp bước 10.
+</Aside>
+
+## 10. Write Program: ghi chương trình vào EEPROM
+
+Nút **Write Program** ghi chương trình của lần **Link Compile Download gần nhất**, kèm **giá trị hiện tại** của các slider, vào EEPROM. Từ đó mỗi lần bật nguồn, ADAU1701 tự chạy chương trình này, không cần máy tính.
+
+1. Đảm bảo đã làm [Backup](#7-backup-eeprom) (bước 7) và vừa chạy Link Compile Download (bước 9) **trong phiên SigmaStudio này**.
+2. Bấm **Write Program** trên khối SigLink, xác nhận **OK**.
+3. Chờ vài giây (ghi + đọc lại để kiểm tra). Khi được hỏi có reset DSP không, chọn **Yes**.
+4. SigLink reset DSP, chờ nó tự nạp từ EEPROM, rồi kiểm tra chương trình trong DSP có đúng là chương trình vừa ghi.
+
+```text title="SigLink"
+Write the current program as a self-boot image (517 bytes) into the EEPROM?
+The current EEPROM content is overwritten (use Backup first if you need it).
+
+[ OK ]  [ Cancel ]
+```
+
+```text title="SigLink"
+Self-boot image written and verified (517 bytes).
+
+Reset the DSP now so it boots from the EEPROM?
+
+[ Yes ]  [ No ]
+```
+
+```text title="SigLink"
+The DSP booted from the EEPROM: its Program RAM matches the written program.
+
+[ OK ]
+```
+
+Ba hộp thoại lần lượt: xác nhận → ghi xong, hỏi reset → DSP đã chạy đúng chương trình từ EEPROM.
+
+<Aside type="caution" title={'Nếu báo "Program RAM does not match"'}>
+Chương trình đã nằm trong EEPROM nhưng DSP không tự nạp nó khi reset. Thường là board đang không ở chế độ self-boot: kiểm tra jumper/công tắc **SELFBOOT** trên board ADAU1701 (theo tài liệu của board), rồi bấm **Reset DSP** để thử lại.
+</Aside>
+
+<Aside type="tip" title="Xong!">
+Rút ESP32-C3 / ESP32-S2 ra, tắt rồi bật lại nguồn board ADAU1701: DSP tự chạy chương trình bạn vừa ghi.
+</Aside>
+
+Xem thêm [Reset DSP và Restore](/guide/reset-restore/) và [Sự cố thường gặp](/guide/troubleshooting/).
