@@ -42,3 +42,11 @@ test('landing titles, og:description, locale-aware guide links', () => {
   assert.match(html(''), /href="\/guide\/prepare\/\?board=esp32c3"/);
   assert.match(html('en'), /Wires: GPIO5 SDA/);
 });
+
+test('board summaries in every locale', () => {
+  assert.match(html(''), /Dây: GPIO5 SDA, GPIO6 SCL, GPIO7 WP, GPIO8 RST, G\./);
+  assert.match(html(''), /Wemos\/Lolin S2 Mini: USB-C, 2×16 chân\./);
+  assert.match(html('en'), /Wires: GPIO35 SDA/);
+  assert.match(html('th'), /สายที่ต่อ: GPIO5 SDA, GPIO6 SCL, GPIO7 WP, GPIO8 RST, G/);
+  assert.match(html('th'), /2×16 ขา สายที่ต่อ: GPIO35 SDA/);
+});

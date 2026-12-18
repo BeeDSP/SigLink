@@ -15,6 +15,8 @@ export const collections = {
         'siglink.download.sha256': z.string().optional(),
         'siglink.download.versions': z.string().optional(),
         'siglink.guide': z.string().optional(),
+        'siglink.board.esp32c3.summary': z.string().optional(),
+        'siglink.board.esp32s2.summary': z.string().optional(),
       }),
     }),
   }),

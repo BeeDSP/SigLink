@@ -4,5 +4,7 @@
   "siglink.download.size": "Dung lượng",
   "siglink.download.sha256": "SHA-256",
   "siglink.download.versions": "Plugin {{plugin}} · firmware {{fw}} · SigmaStudio {{ss}}",
-  "siglink.guide": "Hướng dẫn"
+  "siglink.guide": "Hướng dẫn",
+  "siglink.board.esp32c3.summary": "ESP32-C3 SuperMini: USB-C, 16 chân. Dây: GPIO5 SDA, GPIO6 SCL, GPIO7 WP, GPIO8 RST, G.",
+  "siglink.board.esp32s2.summary": "Wemos/Lolin S2 Mini: USB-C, 2×16 chân. Dây: GPIO35 SDA, GPIO33 SCL, GPIO18 WP, GPIO16 RST, GND (5 lỗ liền nhau)."
 }
