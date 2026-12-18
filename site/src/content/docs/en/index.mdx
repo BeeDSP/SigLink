@@ -1,6 +1,12 @@
 ---
-title: SigLink
+title: "SigLink {rel} – program the ADAU1701 from SigmaStudio over an ESP32"
+description: "Program and tune an ADAU1701 from SigmaStudio through a USB ESP32-C3 or ESP32-S2 board, instead of a USBi programmer. Free installer, step-by-step guide."
 template: splash
 ---
 
-Placeholder.
+import { getRelease } from '../../../data/release';
+import BoardCards from '../../../components/BoardCards.astro';
+
+Program and tune an ADAU1701 from SigmaStudio {getRelease().sigmaStudioVersion} through a cheap ESP32 board on USB, instead of a USBi programmer: Link-Compile-Download, sliders, Readback, and writing the program to the self-boot EEPROM. Pick the board you have: both installers share the same plugin, only the firmware and the wiring differ.
+
+<BoardCards />

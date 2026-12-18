@@ -14,6 +14,7 @@ export const collections = {
         'siglink.download.size': z.string().optional(),
         'siglink.download.sha256': z.string().optional(),
         'siglink.download.versions': z.string().optional(),
+        'siglink.guide': z.string().optional(),
       }),
     }),
   }),

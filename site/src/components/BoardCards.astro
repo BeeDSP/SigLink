@@ -1,0 +1,22 @@
+---
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { getRelease } from '../data/release';
+import Download from './Download.astro';
+// astro runs from site/; bundled code has no stable import.meta.url
+const boards = join(process.cwd(), '..', 'release', 'boards') + '/';
+const locale = Astro.currentLocale === 'en' || Astro.currentLocale === 'th' ? Astro.currentLocale : '';
+const summary = (chip: string): string =>
+  JSON.parse(readFileSync(`${boards}${chip}/${locale ? locale + '/' : ''}board.json`, 'utf8')).summary;
+const base = locale ? `/${locale}/` : '/';
+---
+<div class="siglink-boards">
+  {getRelease().boards.map((b) => (
+    <div class="siglink-board">
+      <h2>{b.board}</h2>
+      <p>{summary(b.chip)}</p>
+      <p><a class="siglink-btn" href={`${base}guide/prepare/?board=${b.chip}`}>{Astro.locals.t('siglink.guide')}</a></p>
+      <Download chip={b.chip} />
+    </div>
+  ))}
+</div>

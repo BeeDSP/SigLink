@@ -1,0 +1,18 @@
+---
+import { getRelease } from '../data/release';
+const { chip } = Astro.props as { chip: 'esp32c3' | 'esp32s2' };
+const rel = getRelease();
+const b = rel.boards.find((x) => x.chip === chip);
+if (!b) throw new Error(`Download: unknown chip ${chip}`);
+const mb = (n: number) => (n / 1e6).toFixed(1) + ' MB';
+const t = Astro.locals.t;
+---
+<div class="siglink-download">
+  <p>
+    <a class="siglink-btn alt" href={b.zipUrl}>{t('siglink.download.button')} ({mb(b.zipSize)})</a>
+  </p>
+  <p class="meta">
+    {b.zipName} · {t('siglink.download.versions', { plugin: b.pluginVersion, fw: b.firmwareVersion, ss: rel.sigmaStudioVersion })}<br />
+    {t('siglink.download.sha256')} <code>{b.zipSha256}</code>
+  </p>
+</div>

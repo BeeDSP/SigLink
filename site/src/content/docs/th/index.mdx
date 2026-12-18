@@ -1,6 +1,12 @@
 ---
-title: SigLink
+title: "SigLink {rel} – โปรแกรม ADAU1701 จาก SigmaStudio ผ่าน ESP32"
+description: "โปรแกรมและปรับจูน ADAU1701 จาก SigmaStudio ผ่านบอร์ด ESP32-C3 หรือ ESP32-S2 ที่เสียบ USB แทนเครื่องโปรแกรม USBi ตัวติดตั้งฟรี พร้อมคู่มือทีละขั้นตอน"
 template: splash
 ---
 
-Placeholder.
+import { getRelease } from '../../../data/release';
+import BoardCards from '../../../components/BoardCards.astro';
+
+โปรแกรมและปรับจูน ADAU1701 จาก SigmaStudio {getRelease().sigmaStudioVersion} ผ่านบอร์ด ESP32 ราคาถูกที่เสียบ USB แทนเครื่องโปรแกรม USBi: Link-Compile-Download, เลื่อนสไลเดอร์, Readback และเขียนโปรแกรมลง EEPROM แบบ self-boot เลือกบอร์ดที่คุณมี: ตัวติดตั้งทั้งสองใช้ปลั๊กอินเดียวกัน ต่างกันเฉพาะเฟิร์มแวร์และการต่อสาย
+
+<BoardCards />

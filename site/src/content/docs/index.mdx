@@ -1,6 +1,12 @@
 ---
-title: SigLink
+title: "SigLink {rel} – nạp ADAU1701 từ SigmaStudio qua ESP32"
+description: "Nạp và tinh chỉnh ADAU1701 từ SigmaStudio qua một board ESP32-C3 hoặc ESP32-S2 cắm USB, thay cho mạch nạp USBi. Bộ cài miễn phí, hướng dẫn từng bước."
 template: splash
 ---
 
-Placeholder.
+import { getRelease } from '../../data/release';
+import BoardCards from '../../components/BoardCards.astro';
+
+Nạp và tinh chỉnh ADAU1701 từ SigmaStudio {getRelease().sigmaStudioVersion} qua một board ESP32 giá rẻ cắm USB, thay cho mạch nạp USBi: Link-Compile-Download, kéo slider, Readback, và ghi chương trình vào EEPROM self-boot. Chọn đúng board bạn có: hai bộ cài dùng chung plugin, chỉ khác firmware và cách nối dây.
+
+<BoardCards />

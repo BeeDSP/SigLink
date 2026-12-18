@@ -19,6 +19,7 @@ export default defineConfig({
         Footer: './src/components/Footer.astro',
         LanguageSelect: './src/components/LanguageSelect.astro',
       },
+      routeMiddleware: './src/routeData.ts',
       customCss: ['./src/styles/siglink.css'],
       sidebar: [
         {
