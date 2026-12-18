@@ -90,5 +90,7 @@ test('every guide page has og:description', () => {
 });
 
 test('offline copy is no longer mentioned', () => {
-  assert.doesNotMatch(html('guide/prepare'), /index\.html<\/code>|bản offline/);
+  for (const page of Object.keys(PAGES))
+    assert.doesNotMatch(html(page), /index\.en\.html|index\.html|bản offline/, page);
+  assert.match(html('guide/install'), /Done\. Next: follow the guide from "Add ADAU1701 and SigLink": https:\/\/siglink\.pages\.dev\/en\/guide\/sigmastudio\//);
 });

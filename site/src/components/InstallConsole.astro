@@ -43,9 +43,7 @@ esptool.py … Chip is ESP32-S2 … Hard resetting with a watchdog...
    OK   self-boot EEPROM answers at I2C 0x50`,
 }[chip];
 const tail = `
-Done. Next: open index.en.html (English) or index.html (Vietnamese) in this folder, step 6 onwards.
-In SigmaStudio: Hardware Configuration > Tree ToolBox > Communication Channels >
-"SigLink (ESP32-C3 USB)" (the same channel for every board), then wire it to the ADAU1701 block.
+Done. Next: follow the guide from "Add ADAU1701 and SigLink": https://siglink.pages.dev/en/guide/sigmastudio/
 Press any key to continue . . .`;
 ---
 <Code code={`${head}\n${firmware}\n${tail}`} lang="text" title="C:\\Windows\\System32\\cmd.exe" />
