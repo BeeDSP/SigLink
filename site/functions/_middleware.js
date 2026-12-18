@@ -1,15 +1,18 @@
 // Cloudflare Pages Functions middleware: language of the SigLink site.
-//   Vietnamese pages: /, /esp32c3, /esp32s2   English: /en/, /en/esp32c3, ...   Thai: /th/, ...
+//   Vietnamese pages: /, /guide/wiring/, ...   English: /en/, /en/guide/wiring/, ...   Thai: /th/, ...
+//   The page set is every page of the Starlight build; no list to maintain.
 // - ?lang=vi|en|th (the language links on every page): remember the choice in a cookie, go to
 //   that language's version of the page.
 // - A Vietnamese page without a remembered choice: the browser goes to the page in the language
 //   it prefers most (Accept-Language), English if it lists none of ours. Not for bots (link
 //   previews, search engines). English and Thai pages are never switched automatically (someone
 //   sent that link on purpose), only by the cookie.
-// Downloads, images and anything else pass through untouched.
-// build_site.py copies this file to dist/functions/; deploy from dist/ (see README).
+// - Old single-page guides /esp32c3, /esp32s2 (also .html, /en/, /th/) -> 301 to the prepare
+//   guide with that board selected.
+// Downloads, images, assets, /404 and anything else with a file extension pass through untouched.
+// Deployed from site/: `cd site && npx wrangler pages deploy dist ...` (functions/ next to dist/).
 
-const PAGES = ['', 'esp32c3', 'esp32s2'];          // page names, '' = the board picker
+const LEGACY = ['esp32c3', 'esp32s2'];              // old per-board guide pages
 const DEFAULT = 'vi';                               // at the site root, the others under /<lang>/
 const LANGS = ['vi', 'en', 'th'];
 const COOKIE = 'siglink_lang';
@@ -17,8 +20,13 @@ const COOKIE = 'siglink_lang';
 // preview in Vietnamese even though Facebook's / X's crawlers send English Accept-Language).
 const BOTS = /bot|crawl|spider|slurp|facebookexternalhit|facebot|twitterbot|linkedinbot|slackbot|discordbot|telegrambot|whatsapp|zalo|skypeuripreview|embedly|preview/i;
 
-function pageOf(path) {
-  // -> { lang, page } for a guide/landing URL, null otherwise
+const STATIC_DIRS = /^\/(_astro|pagefind|og|download)(\/|$)/;
+
+export function pageOf(path) {
+  // -> { lang, page } for a page URL, null for static files
+  if (STATIC_DIRS.test(path) || /^\/404(\.html)?$/.test(path)) return null;
+  const last = path.split('/').pop();
+  if (last.includes('.') && !last.endsWith('.html')) return null;
   let lang = DEFAULT;
   let p = path;
   const m = p.match(/^\/([a-z]+)(?=\/|$)/);
@@ -26,13 +34,18 @@ function pageOf(path) {
     lang = m[1];
     p = p.slice(m[0].length);
   }
-  p = p.replace(/^\/+/, '').replace(/(\.html)?$/, '');
-  if (p === 'index') p = '';
-  return PAGES.includes(p) ? { lang, page: p } : null;
+  p = p.replace(/\.html$/, '').replace(/^\/+|\/+$/g, '').replace(/(^|\/)index$/, '');
+  return { lang, page: p };
 }
 
-function urlFor(lang, page) {
-  return (lang === DEFAULT ? '/' : `/${lang}/`) + page;
+export function urlFor(lang, page, search = '') {
+  return (lang === DEFAULT ? '/' : `/${lang}/`) + (page ? page + '/' : '') + search;
+}
+
+// Query string without ?lang=, other parameters in their original order.
+function keepQuery(url) {
+  const kept = url.search.slice(1).split('&').filter((x) => x && !/^lang(=|$)/.test(x));
+  return kept.length ? '?' + kept.join('&') : '';
 }
 
 // The site language the browser prefers most (Accept-Language); English if it lists none of ours.
@@ -72,21 +85,27 @@ function redirect(location, cookie) {
 
 export async function onRequest(context) {
   const { request } = context;
+  if (request.method !== 'GET' && request.method !== 'HEAD') return context.next();
   const url = new URL(request.url);
   const at = pageOf(url.pathname);
-  if (!at || (request.method !== 'GET' && request.method !== 'HEAD')) return context.next();
+  if (!at) return context.next();
 
+  if (LEGACY.includes(at.page)) {
+    return new Response(null, { status: 301, headers: { Location: urlFor(at.lang, 'guide/prepare', `?board=${at.page}`) } });
+  }
+
+  const q = keepQuery(url);
   const asked = url.searchParams.get('lang');
   if (LANGS.includes(asked)) {
-    return redirect(urlFor(asked, at.page), asked);
+    return redirect(urlFor(asked, at.page, q), asked);
   }
 
   const chosen = getCookie(request, COOKIE);
-  if (chosen && chosen !== at.lang) return redirect(urlFor(chosen, at.page));
+  if (chosen && chosen !== at.lang) return redirect(urlFor(chosen, at.page, q));
   const bot = BOTS.test(request.headers.get('User-Agent') || '');
   if (!chosen && !bot && at.lang === DEFAULT) {
     const want = preferredLang(request.headers.get('Accept-Language'));
-    if (want !== DEFAULT) return redirect(urlFor(want, at.page));
+    if (want !== DEFAULT) return redirect(urlFor(want, at.page, q));
   }
 
   const res = await context.next();
