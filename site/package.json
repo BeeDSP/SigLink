@@ -7,6 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "build:sample": "SIGLINK_RELEASE_SAMPLE=1 astro build",
+    "check-i18n": "node scripts/check-i18n.mjs",
     "test": "node --test \"tests/*.test.mjs\""
   },
   "dependencies": {
