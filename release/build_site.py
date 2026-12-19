@@ -240,9 +240,21 @@ def zip_dir(src_dir, zip_path):
                 mode = 0o100755 if f.endswith('.sh') else 0o100644
                 zi = zipfile.ZipInfo.from_file(full, os.path.relpath(full, base))
                 zi.external_attr = mode << 16
+                zi.create_system = 3   # Unix: unzip and Archive Utility honour the mode (from_file on Windows sets 0)
                 zi.compress_type = zipfile.ZIP_DEFLATED
                 with open(full, 'rb') as fh:
                     zf.writestr(zi, fh.read(), zipfile.ZIP_DEFLATED, 9)
+
+
+def require_cli(args):
+    """The built SigLinkCli goes into the packages; a site-only rebuild (--packages-from) does not need it."""
+    if args.packages_from:
+        return
+    cli_files = ('SigLinkCli.exe', 'SigLinkCli.exe.config', 'SigLink.dll')
+    missing = [f for f in cli_files if not os.path.exists(os.path.join(args.cli_dir, f))]
+    if missing:
+        sys.exit('SigLinkCli not built (missing %s in %s)\n(build it: dotnet build plugin/SigLinkCli -c Release, or pass --cli-dir)'
+                 % (', '.join(missing), args.cli_dir))
 
 
 def board_info(chip):
@@ -303,11 +315,7 @@ def main():
     if not os.path.exists(args.plugin_dll):
         sys.exit('plugin DLL not found: %s\n(build it on Windows: dotnet build plugin/SigLink/SigLink.csproj '
                  '-c Release -p:Platform=x86, or pass --plugin-dll)' % args.plugin_dll)
-    cli_files = ('SigLinkCli.exe', 'SigLinkCli.exe.config', 'SigLink.dll')
-    missing = [f for f in cli_files if not os.path.exists(os.path.join(args.cli_dir, f))]
-    if missing:
-        sys.exit('SigLinkCli not built (missing %s in %s)\n(build it: dotnet build plugin/SigLinkCli -c Release, or pass --cli-dir)'
-                 % (', '.join(missing), args.cli_dir))
+    require_cli(args)
     release = cfg['release']
     et = cfg['esptool']
     print('SigLink %s: plugin %s, firmware %s, esptool %s' % (release, plugin_version, fw_version, et['version']))

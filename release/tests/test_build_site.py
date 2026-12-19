@@ -1,8 +1,11 @@
 """build_site packaging: native esptool extraction, zip modes, filled install.sh. No network."""
+import argparse
 import hashlib
 import io
 import os
 import re
+import shutil
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -114,6 +117,34 @@ class TestZipDir(unittest.TestCase):
         self.assertEqual(modes['pkg/uninstall.sh'], 0o100755)
         self.assertEqual(modes['pkg/tools/b.sh'], 0o100755)
         self.assertEqual(modes['pkg/a.txt'], 0o100644)
+
+    def test_unix_create_system_and_unzip_exec_bit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, 'pkg')
+            os.makedirs(src)
+            for n in ('install.sh', 'a.txt'):
+                with open(os.path.join(src, n), 'w') as f:
+                    f.write('x\n')
+            z = os.path.join(tmp, 'o.zip')
+            build_site.zip_dir(src, z)
+            with zipfile.ZipFile(z) as zf:
+                self.assertEqual({i.create_system for i in zf.infolist()}, {3})
+            if shutil.which('unzip'):
+                out = os.path.join(tmp, 'out')
+                subprocess.run(['unzip', '-q', z, '-d', out], check=True)
+                self.assertTrue(os.access(os.path.join(out, 'pkg', 'install.sh'), os.X_OK))
+                self.assertFalse(os.access(os.path.join(out, 'pkg', 'a.txt'), os.X_OK))
+
+
+class TestRequireCli(unittest.TestCase):
+    def test_skipped_with_packages_from(self):
+        ns = argparse.Namespace(cli_dir='/nonexistent/cli', packages_from='/some/dir')
+        build_site.require_cli(ns)  # must not exit
+
+    def test_missing_cli_exits(self):
+        ns = argparse.Namespace(cli_dir='/nonexistent/cli', packages_from=None)
+        with self.assertRaises(SystemExit):
+            build_site.require_cli(ns)
 
 
 class TestStageShellScripts(NativeEsptoolBase):

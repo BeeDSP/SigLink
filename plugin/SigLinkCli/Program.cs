@@ -55,6 +55,11 @@ namespace SigLink.Cli
                     if (quiet) { Console.Error.WriteLine("error: " + e.InnerException?.Message); return 5; }
                     Console.WriteLine("error: " + e.InnerException?.Message); return 1;
                 }
+                catch (Exception e) when (quiet)
+                {
+                    // any other exception: under Wine an unhandled one can open winedbg's crash dialog and block install.sh
+                    Console.Error.WriteLine("error: " + e.Message); return 5;
+                }
             }
         }
 

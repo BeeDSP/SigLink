@@ -74,6 +74,42 @@ class TestC3(FlashBase):
                                               self.port), wine)
         self.assertIn('WINEPREFIX=' + self.prefix, open(self.log).read().splitlines())
 
+    def test_firmware_only_waits_for_sigmastudio(self):
+        wine_stub(self.bin, self.state)
+        counter = os.path.join(self.tmp, 'ps-count')
+        stub(self.bin, 'ps', 'n=$(cat "%s" 2>/dev/null || echo 0); echo $((n+1)) > "%s"\n'
+             'if [ "$n" -lt 2 ]; then echo "C:\\\\SigmaStudio 4.7\\\\SStudio.exe"; fi' % (counter, counter))
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn('SigmaStudio is running', r.stdout)
+        self.assertGreaterEqual(int(open(counter).read()), 3)
+        self.assertLess(r.stdout.index('SigmaStudio is running'), r.stdout.index('flashing'))
+
+    def test_c3_comes_back_on_another_port(self):
+        wine_stub(self.bin, self.state)
+        esptool_stub(self.bin, self.sys, self.state,
+                     write_flash='rm_tty ttyACM3; add_tty ttyACM4 303a 1001')
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertRegex(r.stdout, r'OK +bridge answers: SigLink fw 1\.4 on .*ttyACM4')
+        self.assertIn('--port %s hello' % os.path.join(self.dev, 'ttyACM4'),
+                      '\n'.join(self.calls('wine')))
+
+    def test_c3_old_path_reused_by_other_device_not_used(self):
+        wine_stub(self.bin, self.state)
+        esptool_stub(self.bin, self.sys, self.state,
+                     write_flash='rm_tty ttyACM3; add_tty ttyACM3 10c4 ea60')
+        r = self.install()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn('did not answer', r.stdout)
+        self.assertNotIn('%s --port %s hello' % (os.path.join(self.pkg, 'tools', 'siglinkcli', 'SigLinkCli.exe'),
+                                                 self.port), '\n'.join(self.calls('wine')[1:]))
+
+    def test_piped_prompt_ends_line(self):
+        wine_stub(self.bin, self.state, before='fw 1.4 caps 0x0007 max_payload 64')
+        r = self.install(stdin='n\n')
+        self.assertRegex(r.stdout, r'\[y/N\] \n')
+
     def test_same_version_declined(self):
         wine_stub(self.bin, self.state, before='fw 1.4 caps 0x0007 max_payload 64')
         r = self.install(stdin='n\n')

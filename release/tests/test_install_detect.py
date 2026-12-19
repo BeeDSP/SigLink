@@ -157,6 +157,14 @@ class TestMacDetect(DetectBase):
         r = self.run_install()  # the fake /dev/cu.* node does not exist, so the flash wait ends in a failure
         self.assertIn('/dev/cu.usbmodem14201', r.stdout)
 
+    def test_duplicate_listing_is_one_board(self):
+        self.uname('Darwin', 'arm64')
+        one = os.path.join(HERE, 'fixtures', 'ioreg-c3.txt')
+        stub(self.bin, 'ioreg', 'cat "%s" "%s"' % (one, one))
+        stub(self.bin, 'xattr', '')
+        r = self.run_install(stdin='')
+        self.assertNotIn('Several boards', r.stdout)
+
     def test_s2_rom(self):
         self.mac('ioreg-s2rom.txt')
         self.pkg = make_package(self.tmp, 'esp32s2', dirname='s2pkg', fill={'ESPTOOL_SHA256_MACOS_ARM64': GOOD_SHA})

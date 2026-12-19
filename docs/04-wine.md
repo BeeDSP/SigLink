@@ -70,7 +70,7 @@ staging; macOS was not tested there.
    (backup `addins.xml.siglink-backup`). SigmaStudio must have been started once, and must
    be closed.
 2. Finds the board by USB IDs, VID 303a only (so no other serial device is touched):
-   Linux reads `/sys/bus/usb/devices/*/idVendor`, `idProduct` and the `tty*` below each;
+   Linux walks `/sys/class/tty/ttyACM*/device/../idVendor` and `idProduct` (ttyACM ports only);
    macOS reads `ioreg` (classes `IOUSBHostDevice` / `IOUSBDevice`) for the `/dev/cu.*`
    path. 303a:1001 is the bridge, 303a:0002 an ESP32-S2 in ROM download mode.
 3. Gets esptool: the host's binary from the release assets

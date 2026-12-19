@@ -141,6 +141,16 @@ class TestInstall(InstallBase):
         r = run_script(os.path.join(self.pkg, 'install.sh'), ['--plugin-only', '--firmware-only'], bindir=self.bin)
         self.assertEqual(r.returncode, 1)
 
+    def test_runs_under_sh(self):
+        # dash parses the whole script up to main, so a bash-only construct fails it before any option
+        prefix = make_prefix(self.tmp)
+        e = dict(os.environ, PATH=self.bin + os.pathsep + os.environ['PATH'], SIGLINK_WAIT_SCALE='1')
+        r = subprocess.run(['/bin/sh', os.path.join(self.pkg, 'install.sh'), '--plugin-only', '--prefix', prefix],
+                           env=e, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           universal_newlines=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertTrue(os.path.isfile(self.dll(prefix)))
+
     def test_no_final_newline(self):
         for eol in (b'\n', b'\r\n'):
             src = (b'<addins>' + eol + b'  <addin name="Other.dll" path="C:\\Other" Enabled="True" />' + eol
@@ -163,6 +173,16 @@ class TestInstall(InstallBase):
     def test_commented_entry_fails_untouched(self):
         src = ('<addins>\n  <!-- <addin name="SigLink.dll" path="C:\\x" Enabled="True" />\n'
                '  -->\n</addins>\n')
+        prefix = make_prefix(self.tmp, addins=src)
+        before = snapshot(prefix)
+        r = self.run_install(prefix)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('FAILED', r.stdout)
+        self.assertEqual(snapshot(prefix), before)
+
+    def test_two_addins_on_one_line_fails_untouched(self):
+        src = ('<addins>\n  <addin name="Other.dll" path="C:\\o" /><addin name="SigLink.dll" path="C:\\x" />\n'
+               '</addins>\n')
         prefix = make_prefix(self.tmp, addins=src)
         before = snapshot(prefix)
         r = self.run_install(prefix)

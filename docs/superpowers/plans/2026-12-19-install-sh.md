@@ -61,7 +61,7 @@ Test harness: `release/tests/` (Python `unittest`, run with `python3 -m unittest
 - [ ] **Step 1:** Add the firmware version to the transport: `SerialLinkTransport` gains `public ushort FirmwareVersion { get; }` (raw `fw` from HELLO, set where `_deviceName` is built, `SerialLinkTransport.cs` ~line 292). Not added to `ILinkTransport`.
 - [ ] **Step 2:** In `Program.Main`, for `hello` / `probe` skip the `connected:` line; `hello` prints `fw {fw>>8}.{fw&0xFF} caps 0x{Caps:X4} max_payload {MaxPayload}`; `probe` uses `t.Run(ops => ops.Read(...))` and maps `LinkStatus.Ok` / the 0x12 status / anything else. When `connected.Wait(5000)` fails: `hello` exit 1, `probe` exit 4. Update the usage comment block and usage line.
 - [ ] **Step 3:** Build on this host: `dotnet build plugin/SigLinkCli -c Release -p:SigmaStudioDir="$HOME/SigmaStudio 4.7" -p:PathMap="$PWD=/_/"`. Expected: 0 errors.
-- [ ] **Step 4:** Hardware check (C3 on `/dev/ttyACM3`, fw 1.3), inside the bwrap wrapper `/tmp/claude-1000/s/140688496088/scratchpad/run-sigma.sh` (exposes only 303a devices; never run Wine on this host without it):
+- [ ] **Step 4:** Hardware check (C3 on `/dev/ttyACM3`, fw 1.3), inside a bwrap wrapper that exposes only VID 303a devices (never run Wine on this host without it):
   `run-sigma.sh wine plugin/SigLinkCli/bin/Release/SigLinkCli.exe --port /dev/ttyACM3 hello` → `fw 1.3 caps 0x0003 max_payload 8192`, exit 0. Then `probe 0x34` and `probe 0x50` → `ack`/`nack` with matching exit codes. Record the outputs in the commit message. If no board is attached, report BLOCKED rather than skipping.
 - [ ] **Step 5:** Commit `SigLinkCli: hello and probe commands for install.sh`.
 
@@ -166,7 +166,7 @@ Test harness: `release/tests/` (Python `unittest`, run with `python3 -m unittest
 ### Task 6: real run on this host (controller, not a subagent)
 
 - [ ] Stop the SigmaStudio test instance started earlier in this session (background task, by its id).
-- [ ] Unzip `dist/release-assets/SigLink-<rel>-esp32c3.zip` into the scratchpad; run inside `run-sigma.sh` (needs `/sys` visible): `bash install.sh --prefix ~/.wine-sigma --esptool <dist>/release-assets/esptool-v4.14.0-linux-amd64`. Expected: plugin OK (entry moves from `C:\SigLink` to the AppData path), board found on `/dev/ttyACM3`, fw 1.3 → flashed 1.4, `hello` shows `fw 1.4`, wiring lines.
+- [ ] Unzip `dist/release-assets/SigLink-<rel>-esp32c3.zip` into the scratchpad; run inside the bwrap wrapper (needs `/sys` visible): `bash install.sh --prefix <test Wine prefix> --esptool <dist>/release-assets/esptool-v4.14.0-linux-amd64`. Expected: plugin OK (entry moves from `C:\SigLink` to the AppData path), board found on `/dev/ttyACM3`, fw 1.3 → flashed 1.4, `hello` shows `fw 1.4`, wiring lines.
 - [ ] Second run: "already up to date" prompt, answer `n`.
 - [ ] Start SigmaStudio, drag the block: shows `SigLink fw 1.4 (/dev/ttyACM3)`. Screenshot to the owner.
 - [ ] Record results in `docs/04-wine.md` §8 (in Task 7's commit). Ask the owner for the Mac run (and an S2 run if they have one): send the zip path and the one command.

@@ -8,6 +8,9 @@
 #   ./install.sh --firmware-only  only the firmware
 #   ./uninstall.sh                remove the plugin (the board firmware is left as is)
 
+# Re-run under bash when started as `sh install.sh` (dash has no here-strings).
+[ -n "$BASH_VERSION" ] || exec bash "$0" "$@"
+
 # Filled in by release/build_site.py (fill_at).
 SITE_URL='@SITE_URL@'
 ESPTOOL_VERSION='@ESPTOOL_VERSION@'
@@ -187,7 +190,8 @@ prepare_addins() {
       if (NR == 1) crlf = ($0 ~ /\r$/)
       low = tolower($0)
       named = (low ~ /[ \t]name[ \t]*=[ \t]*["'"'"']siglink[.]dll["'"'"']/)
-      if (named && (low !~ /<addin[ \t]/ || low ~ /<!--/ || low ~ /-->/)) { bad = 1 }
+      tmp = low; ntag = gsub(/<addin[ \t]/, "", tmp)
+      if (named && (ntag != 1 || low ~ /<!--/ || low ~ /-->/)) { bad = 1 }
       if (named && low ~ /<addin[ \t]/) { dropped++; next }
       if (!done && low ~ /^[ \t]*<\/addins>/) {
         eol = crlf ? "\r" : ""
@@ -204,7 +208,7 @@ prepare_addins() {
   if [ "$rc" -ne 0 ]; then
     rm -f "$tmp"
     if [ "$rc" = 3 ]; then
-      fail "A SigLink entry in addins.xml is spread over several lines or inside a comment: $ADDINS_XML" \
+      fail "A SigLink entry in addins.xml is spread over several lines, shares its line with another add-in, or is inside a comment: $ADDINS_XML" \
         'Remove it by hand (or put it on one line, outside comments), then run this again. Nothing was changed.'
     fi
     fail "addins.xml has no </addins> line to add the entry to: $ADDINS_XML" 'Nothing was changed.'
@@ -272,7 +276,7 @@ find_ports() {
         /"IOCalloutDevice" = / {
           p = $NF; gsub(/"/, "", p)
           if (vid == 12346 && sprintf("%04x", pid) == want) print p
-        }')
+        }' | awk '!seen[$0]++')
       [ -n "$out" ] && { printf '%s\n' "$out"; return 0; }
     done
     return 0
@@ -316,6 +320,7 @@ select_bridge() {
   for p in $ports; do i=$((i + 1)); say "     [$i] $p"; done
   printf '   Which one to flash? 1..%s ' "$count"
   read -r n || n=''
+  [ -t 0 ] || printf '\n'
   case "$n" in ''|*[!0-9]*) fail 'Cancelled.' ;; esac
   if [ "$n" -lt 1 ] || [ "$n" -gt "$count" ]; then fail 'Cancelled.'; fi
   BRIDGE_PORT=$(printf '%s\n' "$ports" | sed -n "${n}p")
@@ -452,9 +457,16 @@ bridge_probe() {
   esac
 }
 
-# bridge_ready DEV: the device exists and answers HELLO (or HELLO is unavailable). For wait_until.
-bridge_ready() {
+# is_bridge_port DEV: DEV exists and is a current 303a:1001 port (or the one given with --port).
+is_bridge_port() {
   [ -e "$1" ] || return 1
+  [ -n "$PORT" ] && [ "$1" = "$PORT" ] && return 0
+  find_ports 1001 | grep -qxF "$1"
+}
+
+# bridge_ready DEV: a 303a:1001 device that answers HELLO (or HELLO is unavailable). For wait_until.
+bridge_ready() {
+  is_bridge_port "$1" || return 1
   bridge_probe "$1"
   PROBE_RC=$?
   [ "$PROBE_RC" = 0 ] && return 0
@@ -474,13 +486,19 @@ any_bridge_ready() {
   return 1
 }
 
+# same_or_new_bridge DEV: DEV is a ready bridge again, or the board re-enumerated under a new name.
+same_or_new_bridge() {
+  if bridge_ready "$1"; then FOUND_PORT="$1"; return 0; fi
+  any_bridge_ready "$1"
+}
+
 # wait_bridge DEV SECONDS / wait_any_bridge PREFERRED SECONDS: set FOUND_PORT and INFO_*.
 # If the device is there but SigLinkCli keeps failing, go on unverified (INFO_FW empty).
 wait_bridge() {
   FOUND_PORT="$1"
   PROBE_RC=1
-  wait_until "$2" bridge_ready "$1" && return 0
-  [ "$PROBE_RC" = 2 ] && [ -e "$1" ] && { INFO_FW=''; return 0; }
+  wait_until "$2" same_or_new_bridge "$1" && return 0
+  [ "$PROBE_RC" = 2 ] && is_bridge_port "$1" && { FOUND_PORT="$1"; INFO_FW=''; return 0; }
   return 1
 }
 
@@ -502,6 +520,7 @@ ask_yes_no() {
   local a
   printf '   %s [y/N] ' "$1"
   read -r a || { printf '\n'; return 1; }
+  [ -t 0 ] || printf '\n'
   a=$(printf '%s' "$a" | tr -d ' \t')
   case "$a" in [yY]*) return 0 ;; esac
   return 1
@@ -643,6 +662,7 @@ flash_s2() {
 
 firmware_phase() {
   step "Firmware $FIRMWARE_VERSION -> board"
+  wait_sigmastudio_closed   # it holds the serial port; no-op when the plugin step already waited
   FW_BIN="$ROOT/firmware/$FIRMWARE_FILE"
   [ -f "$FW_BIN" ] || fail "Firmware file missing from the package: $FW_BIN"
   setup_checks

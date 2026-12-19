@@ -56,7 +56,7 @@ SigmaStudio is a Windows program, but it runs on macOS and Linux through [Wine](
      bash install.sh
      ```
 
-     It installs the plugin into the prefix, finds the board, flashes the firmware, then checks the connection and the I2C wiring (ADAU1701 and EEPROM). The first run also downloads esptool. A board that already runs the current firmware is left alone unless you ask for `--force`.
+     It installs the plugin into the prefix, finds the board, flashes the firmware, then checks the connection and the I2C wiring (ADAU1701 and EEPROM). The first run also downloads esptool. If the board already runs the current firmware, the script asks "Flash it again anyway?" (default No); `--force` flashes without asking.
    - The prefix is `~/.wine` unless you set `WINEPREFIX`; use `bash install.sh --prefix <folder>` for another one. Other options: `--plugin-only`, `--firmware-only`, `--port /dev/...` (pick the serial port), `--force` (flash again), `--esptool <file>` (use your own esptool). `bash uninstall.sh` removes the plugin; the firmware stays on the board.
    - Without the script, copy `SigLink.dll` to `<prefix>/drive_c/users/<user>/AppData/Local/SigLink/plugin/`. With SigmaStudio closed, add this line before `</addins>` in the `addins.xml` in `<prefix>/drive_c/users/<user>/AppData/Roaming/Analog Devices/SigmaStudio 4.7/`:
 

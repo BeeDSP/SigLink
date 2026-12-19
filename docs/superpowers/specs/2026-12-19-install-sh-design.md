@@ -241,7 +241,7 @@ link to `<site>/en/guide/wine/`.
   - `shellcheck` if available; `bash -n` always.
 - `build_site.py`: the esptool assets exist with the right names, the SHA-256 values are
   filled into `install.sh`, `*.sh` have mode 0755 and LF endings.
-- **This Linux host, C3 on hand:** real `install.sh` against `~/.wine-sigma` (plugin,
+- **This Linux host, C3 on hand:** real `install.sh` against the test Wine prefix (plugin,
   version check, re-flash, wiring check), with `--esptool` pointing at the built
   linux-amd64 asset. Run inside a bwrap wrapper that only exposes 303a devices, because
   wineserver on this host would otherwise open the RP2040 ports. That wrapper is a
