@@ -389,21 +389,264 @@ get_esptool() {
   ESPTOOL="$exe"
 }
 
-firmware_phase() {
-  local board rom
-  step "Firmware $FIRMWARE_VERSION -> board"
-  if ! select_bridge allow-none; then
-    rom=$(find_ports 0002 | head -n 1)
-    [ -n "$rom" ] || fail_no_board
-    ok "ESP32-S2 in download mode (ROM) on $rom"
-    BRIDGE_PORT="$rom"
-  else
-    ok "board on $BRIDGE_PORT"
+# --- 3. firmware: HELLO / wiring checks (SigLinkCli under Wine) and flashing ---------
+
+WINE="${WINE:-}"
+CHECKS=0            # 1 when SigLinkCli can be run (Wine + usable prefix)
+CLI_OUT=''; CLI_RC=0
+INFO_FW=''; INFO_CAPS=''; PROBE_RC=1; FOUND_PORT=''; ROM=''; FW_BIN=''
+CR=$(printf '\r')
+
+# find_wine: $WINE (authoritative when set), else wine on PATH, else a Wine.app bundle.
+find_wine() {
+  local w app
+  if [ -n "$WINE" ]; then
+    w=$(command -v "$WINE" 2>/dev/null) && [ -x "$w" ] && { WINE="$w"; return 0; }
+    WINE=''; return 1
   fi
+  if w=$(command -v wine 2>/dev/null); then WINE="$w"; return 0; fi
+  for app in Stable Devel Staging; do
+    w="/Applications/Wine $app.app/Contents/Resources/wine/bin/wine"
+    [ -x "$w" ] && { WINE="$w"; return 0; }
+  done
+  return 1
+}
+
+setup_checks() {
+  local why=''
+  if [ ! -f "$ROOT/tools/siglinkcli/SigLinkCli.exe" ]; then why='SigLinkCli.exe is missing from this package'
+  elif [ ! -d "$PREFIX/drive_c" ]; then why="not a Wine prefix: $PREFIX"
+  elif ! find_wine; then why='Wine not found'
+  fi
+  if [ -n "$why" ]; then
+    warn "version / wiring check skipped ($why)."
+    say '   Afterwards check in SigmaStudio that the SigLink block shows the firmware version.'
+    return 0
+  fi
+  CHECKS=1
+}
+
+# run_cli DEV ARGS...: SigLinkCli under Wine, only on that device. Sets CLI_OUT (stdout only,
+# CRs removed) and CLI_RC.
+run_cli() {
+  local dev="$1"
+  shift
+  CLI_OUT=$(WINEPREFIX="$PREFIX" WINEDEBUG=-all "$WINE" "$ROOT/tools/siglinkcli/SigLinkCli.exe" \
+    --port "$dev" "$@" 2>/dev/null </dev/null)
+  CLI_RC=$?
+  CLI_OUT=${CLI_OUT//"$CR"/}
+}
+
+# bridge_probe DEV: HELLO. Sets INFO_FW, INFO_CAPS. 0 = SigLink bridge, 1 = none, 2 = unavailable.
+bridge_probe() {
+  local tag fw cw caps rest
+  INFO_FW=''; INFO_CAPS=''
+  [ "$CHECKS" = 1 ] || return 2
+  run_cli "$1" hello
+  case "$CLI_RC" in
+    0) read -r tag fw cw caps rest <<< "$CLI_OUT"
+       if [ "$tag" = fw ] && [ -n "$fw" ]; then INFO_FW="$fw"; INFO_CAPS="$caps"; return 0; fi
+       return 2 ;;
+    1) return 1 ;;
+    *) return 2 ;;
+  esac
+}
+
+# bridge_ready DEV: the device exists and answers HELLO (or HELLO is unavailable). For wait_until.
+bridge_ready() {
+  [ -e "$1" ] || return 1
+  bridge_probe "$1"
+  PROBE_RC=$?
+  [ "$PROBE_RC" = 0 ] && return 0
+  [ "$PROBE_RC" = 2 ] && [ "$CHECKS" = 0 ] && return 0
+  return 1
+}
+
+# any_bridge_ready PREFERRED: some 303a:1001 device is a ready bridge (the preferred one first).
+any_bridge_ready() {
+  local list p
+  PROBE_RC=1
+  list=$(find_ports 1001)
+  if [ -n "$1" ] && printf '%s\n' "$list" | grep -qxF "$1"; then list="$1"; fi
+  for p in $list; do
+    if bridge_ready "$p"; then FOUND_PORT="$p"; return 0; fi
+  done
+  return 1
+}
+
+# wait_bridge DEV SECONDS / wait_any_bridge PREFERRED SECONDS: set FOUND_PORT and INFO_*.
+# If the device is there but SigLinkCli keeps failing, go on unverified (INFO_FW empty).
+wait_bridge() {
+  FOUND_PORT="$1"
+  PROBE_RC=1
+  wait_until "$2" bridge_ready "$1" && return 0
+  [ "$PROBE_RC" = 2 ] && [ -e "$1" ] && { INFO_FW=''; return 0; }
+  return 1
+}
+
+wait_any_bridge() {
+  local p
+  wait_until "$2" any_bridge_ready "$1" && return 0
+  p=$(find_ports 1001 | head -n 1)
+  [ "$PROBE_RC" = 2 ] && [ -n "$p" ] && { FOUND_PORT="$p"; INFO_FW=''; return 0; }
+  return 1
+}
+
+report_bridge() {
+  if [ -n "$INFO_FW" ]; then ok "bridge answers: SigLink fw $INFO_FW on $1 (caps $INFO_CAPS)"
+  else ok "board is back on $1 (firmware version not verified)"; fi
+}
+
+# ask_yes_no QUESTION: default No; closed stdin counts as No.
+ask_yes_no() {
+  local a
+  printf '   %s [y/N] ' "$1"
+  read -r a || { printf '\n'; return 1; }
+  a=$(printf '%s' "$a" | tr -d ' \t')
+  case "$a" in [yY]*) return 0 ;; esac
+  return 1
+}
+
+# confirm_flash DEV: 0 = flash it, 1 = already up to date and the user does not want to re-flash.
+confirm_flash() {
+  bridge_probe "$1"
+  case $? in
+    0) say "   currently running SigLink fw $INFO_FW"
+       if [ "$INFO_FW" = "$FIRMWARE_VERSION" ] && [ "$FORCE" != 1 ]; then
+         if ! ask_yes_no "This board already runs fw $INFO_FW. Flash it again anyway?"; then
+           ok 'firmware already up to date'
+           return 1
+         fi
+       fi ;;
+    1) say '   no SigLink firmware on it yet (or it does not answer)' ;;
+    *) [ "$CHECKS" = 1 ] && warn "version / wiring check skipped (SigLinkCli failed, exit $CLI_RC); flashing." ;;
+  esac
+  return 0
+}
+
+test_wiring() {
+  [ "$CHECKS" = 1 ] || return 0
+  run_cli "$1" probe 0x34
+  case "$CLI_RC" in
+    0) ok 'ADAU1701 answers at I2C 0x34' ;;
+    3) warn 'I2C bus stuck low: is the DSP board powered? Are SDA/SCL swapped?' ;;
+    1|4) warn 'No ADAU1701 at I2C 0x34: check power, SDA/SCL/GND wiring and pull-ups (see the guide).' ;;
+    *) warn "wiring check skipped (SigLinkCli failed, exit $CLI_RC)"; return 0 ;;
+  esac
+  run_cli "$1" probe 0x50
+  if [ "$CLI_RC" = 0 ]; then ok 'self-boot EEPROM answers at I2C 0x50'
+  else say '   (no EEPROM at 0x50: Write Program / Backup / Restore will not be available)'; fi
+}
+
+# esptool_failed RC DEV HINT: stop with the usual advice.
+esptool_failed() {
+  fail "esptool failed (exit $1)." \
+    "- Close every program that may use $2 (SigmaStudio, serial monitors, Arduino IDE...)." \
+    "$3"
+}
+
+no_answer() {
+  fail 'The board did not answer after flashing. Unplug/replug it and run install.sh --firmware-only again.'
+}
+
+flash_c3() {
+  local board rc
+  select_bridge
   board="$BRIDGE_PORT"
+  ok "board on $board"
   check_port_access "$board"
   get_esptool
   say "   esptool: $ESPTOOL"
+  confirm_flash "$board" || { test_wiring "$board"; return 0; }
+  say '   flashing (about 15 s)...'
+  "$ESPTOOL" --chip esp32c3 --port "$board" --baud 460800 --before default_reset --after hard_reset \
+    write_flash 0x0 "$FW_BIN"
+  rc=$?
+  [ "$rc" = 0 ] || esptool_failed "$rc" "$board" \
+    '- If it still fails: hold the BOOT button, plug the C3 in, release BOOT, run again (download mode).'
+  ok 'flashed'
+  say '   waiting for the bridge to restart...'
+  wait_bridge "$board" 15 || no_answer
+  report_bridge "$FOUND_PORT"
+  test_wiring "$FOUND_PORT"
+}
+
+rom_ready() { ROM=$(find_ports 0002 | head -n 1); [ -n "$ROM" ]; }
+
+flash_s2() {
+  local name='' rc still got=0
+  ROM=''
+  if [ -n "$PORT" ]; then
+    # --port may name the bridge itself or an S2 already in download mode
+    if find_ports 0002 | grep -qxF "$PORT"; then ROM="$PORT"; else select_bridge; name="$BRIDGE_PORT"; fi
+  elif select_bridge allow-none; then
+    name="$BRIDGE_PORT"
+  else
+    rom_ready
+  fi
+  if [ -n "$name" ]; then ok "board on $name"; check_port_access "$name"
+  elif [ -n "$ROM" ]; then ok "ESP32-S2 already in download mode (ROM) on $ROM"; check_port_access "$ROM"
+  else say '   no SigLink ESP32-S2 found'; fi
+  get_esptool
+  say "   esptool: $ESPTOOL"
+
+  if [ -n "$name" ]; then
+    confirm_flash "$name" || { test_wiring "$name"; return 0; }
+    say '   switching the board to download mode...'
+    # esptool resets a PID 1001 port into the ROM loader with its normal DTR/RTS sequence; the
+    # port then vanishes, so this call is expected to fail.
+    "$ESPTOOL" --chip esp32s2 --port "$name" --before default_reset --after no_reset chip_id >/dev/null 2>&1
+    wait_until 10 rom_ready || { ROM=''; warn 'the board did not switch to download mode by itself'; }
+  fi
+  if [ -z "$ROM" ]; then
+    say ''
+    say '   Put the S2 Mini in download mode by hand:'
+    say '     1. hold the button marked 0'
+    say '     2. press and release the button marked RST'
+    say '     3. release 0'
+    say '   Waiting up to 60 s for it (Ctrl+C to quit)...'
+    wait_until 60 rom_ready || fail 'No ESP32-S2 in download mode (USB VID 303A / PID 0002).' \
+      "- Use a USB DATA cable, plugged straight into the S2 Mini's USB-C." \
+      '- Hold 0, press RST, release 0, and run this again.'
+  fi
+  ok "download mode on $ROM"
+  check_port_access "$ROM"
+  sleep "$(awk -v s="$WAIT_SCALE" 'BEGIN { printf "%.3f", s / 200 }')"
+
+  say '   flashing (about 20 s)...'
+  "$ESPTOOL" --chip esp32s2 --port "$ROM" --before no_reset --after hard_reset write_flash 0x0 "$FW_BIN"
+  rc=$?
+  [ "$rc" = 0 ] || esptool_failed "$rc" "$ROM" \
+    '- Put the board in download mode by hand (hold 0, press RST, release 0) and run install.sh --firmware-only again.'
+  ok 'flashed'
+
+  say '   waiting for the bridge to start...'
+  wait_any_bridge "$name" 15 && got=1
+  if [ "$got" = 0 ]; then
+    # Still in the ROM (download mode forced by software survives an RTS reset): clear the
+    # force-download flag (RTC_CNTL_OPTION1_REG bit 0) and reset with the watchdog.
+    still=$(find_ports 0002 | head -n 1)
+    if [ -n "$still" ]; then
+      say '   still in download mode: leaving it with a watchdog reset...'
+      "$ESPTOOL" --chip esp32s2 --port "$still" --before no_reset --after watchdog_reset --no-stub \
+        write_mem 0x3F408128 0 0x1 >/dev/null 2>&1
+      wait_any_bridge "$name" 15 && got=1
+    fi
+  fi
+  if [ "$got" = 0 ]; then
+    say '   Press the RST button on the S2 Mini once (or unplug and replug it).'
+    wait_any_bridge "$name" 30 || no_answer
+  fi
+  report_bridge "$FOUND_PORT"
+  test_wiring "$FOUND_PORT"
+}
+
+firmware_phase() {
+  step "Firmware $FIRMWARE_VERSION -> board"
+  FW_BIN="$ROOT/firmware/$FIRMWARE_FILE"
+  [ -f "$FW_BIN" ] || fail "Firmware file missing from the package: $FW_BIN"
+  setup_checks
+  if [ "$CHIP" = esp32s2 ]; then flash_s2; else flash_c3; fi
 }
 
 # --- main -----------------------------------------------------------------------
@@ -418,4 +661,7 @@ fi
 [ "$PLUGIN_ONLY" = 1 ] || firmware_phase
 say ''
 ok 'done'
+say 'Next: start SigmaStudio, drag the "SigLink" block from Hardware Configuration > Tree ToolBox >'
+say 'Communication Channels, and check that it shows "SigLink fw X.Y (/dev/...)" for your board.'
+say "Guide: $GUIDE_URL"
 exit 0

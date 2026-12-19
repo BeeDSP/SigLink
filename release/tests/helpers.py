@@ -122,3 +122,48 @@ def run_script(script, args, bindir=None, env=None, cwd=None, stdin=subprocess.D
     return subprocess.run(['bash', script] + list(args), env=e, cwd=cwd, stdin=stdin,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
                           timeout=60)
+
+
+# --- stubs for the flash tests -------------------------------------------------------
+
+# Shell helpers that edit the fake sysfs tree (and $SIGLINK_DEV) like a USB re-enumeration.
+SYSFS_LIB = r'''
+SYS="%s"
+add_tty() {  # NAME VID PID
+  local u="$SYS/devices/pci0/usb9/dyn-$1"
+  mkdir -p "$u/dyn-$1:1.0" "$SYS/class/tty/$1"
+  echo "$2" > "$u/idVendor"; echo "$3" > "$u/idProduct"
+  ln -s "$u/dyn-$1:1.0" "$SYS/class/tty/$1/device"
+  : > "$SIGLINK_DEV/$1"
+}
+rm_tty() { rm -rf "$SYS/class/tty/$1" "$SIGLINK_DEV/$1"; }
+'''
+
+
+def esptool_stub(bindir, sysfs, state, chip_id='', write_flash='', write_mem='', rc=None):
+    """Stub esptool. Each action is shell run when esptool is called with that command; it may call
+    add_tty NAME VID PID / rm_tty NAME. write_flash also drops $state/flashed (the wine stub then
+    reports the new firmware). rc = {'chip_id': 2, ...} exit codes (default 0). Returns the path."""
+    rc = rc or {}
+    parts = []
+    for cmd, action in (('chip_id', chip_id), ('write_flash', write_flash), ('write_mem', write_mem)):
+        mark = ': > "%s/flashed"; ' % state if cmd == 'write_flash' else ''
+        parts.append('*" %s "*)\n%s%s\nexit %d;;' % (cmd, mark, action or ':', rc.get(cmd, 0)))
+    script = (SYSFS_LIB % sysfs) + 'mkdir -p "%s"\ncase " $* " in\n%s\nesac\n' % (state, '\n'.join(parts))
+    return stub(bindir, 'esptool', script)
+
+
+def wine_stub(bindir, state, before='fw 1.3 caps 0x0007 max_payload 64', after='fw 1.4 caps 0x0007 max_payload 64',
+              hello_rc=0, probe=None, name='wine'):
+    """Stub wine answering SigLinkCli by argv: wine EXE --port DEV hello|probe ADDR. hello prints
+    `before` until esptool wrote the flash, then `after`; with hello_rc 1 prints the no-bridge line.
+    probe = {'0x34': ('ack', 0), '0x50': ('nack', 1)}. Output uses CRLF like real Wine. Logs WINEPREFIX."""
+    probe = probe or {'0x34': ('ack', 0), '0x50': ('ack', 0)}
+    cases = ''.join('%s) printf "%s\\r\\n"; exit %d;;\n' % (a, o, r) for a, (o, r) in probe.items())
+    script = ('echo "WINEPREFIX=$WINEPREFIX" >> "${STUB_LOG:-/dev/null}"\n'
+              'case "$4" in\n'
+              'hello) if [ %d = 1 ]; then echo "no SigLink bridge found"; exit 1; fi\n'
+              '  if [ -e "%s/flashed" ]; then printf "%s\\r\\n"; else printf "%s\\r\\n"; fi; exit %d;;\n'
+              'probe) case "$5" in\n%s*) exit 9;; esac;;\nesac\nexit 9\n'
+              % (1 if hello_rc == 1 else 0, state, after, before, 0 if hello_rc == 1 else hello_rc, cases))
+    return stub(bindir, name, script)
