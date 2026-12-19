@@ -74,6 +74,20 @@ class TestGetNativeEsptool(NativeEsptoolBase):
         with open(build_site.get_native_esptool('linux-amd64', cfg), 'rb') as f:
             self.assertEqual(f.read(), b'zipbin')
 
+    def test_cache_depends_on_archive(self):
+        cfgs = []
+        for ver in ('v1', 'v2'):
+            name = 'esptool-%s-linux-amd64.tar.gz' % ver
+            arch = os.path.join(build_site.CACHE, name)
+            make_tgz(arch, 'esptool-linux-amd64/esptool', ver.encode())
+            cfgs.append({'linux-amd64': {'archive': name, 'url': 'https://example.invalid/' + name,
+                                         'sha256': sha(open(arch, 'rb').read())}})
+        outs = []
+        for c in cfgs:
+            with open(build_site.get_native_esptool('linux-amd64', c), 'rb') as f:
+                outs.append(f.read())
+        self.assertEqual(outs, [b'v1', b'v2'])
+
     def test_wrong_archive_hash_exits(self):
         native, _ = self.fake_cfg()
         native['linux-amd64']['sha256'] = '0' * 64
@@ -116,6 +130,8 @@ class TestStageShellScripts(NativeEsptoolBase):
         with open(os.path.join(stage, 'install.sh'), 'rb') as f:
             raw = f.read()
         self.assertNotIn(b'\r', raw)
+        with open(os.path.join(stage, 'uninstall.sh'), 'rb') as f:
+            self.assertNotIn(b'\r', f.read())
         text = raw.decode('ascii')
         self.assertEqual(re.findall(r'@[A-Z0-9_]+@', text), [])
         self.assertIn("ESPTOOL_BASE_URL='https://github.com/BeeDSP/SigLink/releases/download/v7.8.9'", text)

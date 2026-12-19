@@ -154,7 +154,7 @@ def get_native_esptool(platform, cfg):
     if sha256(arch) != c['sha256']:
         os.remove(arch)
         sys.exit('esptool archive SHA-256 mismatch: %s' % c['archive'])
-    d = os.path.join(CACHE, 'native-' + platform)
+    d = os.path.join(CACHE, 'native-' + re.sub(r'(\.tar\.gz|\.tgz|\.zip)$', '', c['archive']))
     exe = os.path.join(d, 'esptool')
     if not os.path.exists(exe):
         os.makedirs(d, exist_ok=True)
@@ -168,9 +168,10 @@ def get_native_esptool(platform, cfg):
                 data = tf.extractfile(members[0]).read() if len(members) == 1 else None
         if data is None:
             sys.exit('%s: expected exactly one file named esptool' % c['archive'])
-        with open(exe, 'wb') as f:
+        with open(exe + '.part', 'wb') as f:
             f.write(data)
-        os.chmod(exe, 0o755)
+        os.chmod(exe + '.part', 0o755)
+        os.replace(exe + '.part', exe)
     return exe
 
 
@@ -199,7 +200,8 @@ def stage_shell_scripts(stage, cfg, binaries):
         values['ESPTOOL_SHA256_' + p.upper().replace('-', '_')] = sha256(binaries[p])
     text = fill_at(read(os.path.join(REL, 'package', 'install.sh')), values)
     write(os.path.join(stage, 'install.sh'), text.replace('\r', ''), crlf=False, encoding='ascii')
-    shutil.copyfile(os.path.join(REL, 'package', 'uninstall.sh'), os.path.join(stage, 'uninstall.sh'))
+    write(os.path.join(stage, 'uninstall.sh'), read(os.path.join(REL, 'package', 'uninstall.sh')).replace('\r', ''),
+          crlf=False, encoding='ascii')
     for n in ('install.sh', 'uninstall.sh'):
         os.chmod(os.path.join(stage, n), 0o755)
 
