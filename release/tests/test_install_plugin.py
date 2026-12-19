@@ -141,6 +141,35 @@ class TestInstall(InstallBase):
         r = run_script(os.path.join(self.pkg, 'install.sh'), ['--plugin-only', '--firmware-only'], bindir=self.bin)
         self.assertEqual(r.returncode, 1)
 
+    def test_no_final_newline(self):
+        for eol in (b'\n', b'\r\n'):
+            src = (b'<addins>' + eol + b'  <addin name="Other.dll" path="C:\\Other" Enabled="True" />' + eol
+                   + b'  <addin name="SigLink.dll" path="C:\\Old" Enabled="True" />' + eol + b'</addins>')
+            prefix = make_prefix(self.tmp, addins=src, name='p' + str(len(eol)))
+            r = self.run_install(prefix)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            data = self.read(self.addins_path(prefix))
+            self.assertTrue(data.endswith(b'</addins>'), data)
+            self.assertEqual(data.count(b'\n'), data.count(eol) if eol == b'\r\n' else data.count(b'\n'))
+            self.assertEqual(data.count(b'\n'), 3)
+            self.assertIn(ENTRY.encode() + eol + b'</addins>', data)
+            r = run_script(os.path.join(self.pkg, 'install.sh'), ['--uninstall', '--prefix', prefix],
+                           bindir=self.bin, env={'SIGLINK_WAIT_SCALE': '1'})
+            self.assertEqual(r.returncode, 0, r.stdout)
+            data = self.read(self.addins_path(prefix))
+            self.assertEqual(data, b'<addins>' + eol + b'  <addin name="Other.dll" path="C:\\Other" Enabled="True" />'
+                             + eol + b'</addins>')
+
+    def test_commented_entry_fails_untouched(self):
+        src = ('<addins>\n  <!-- <addin name="SigLink.dll" path="C:\\x" Enabled="True" />\n'
+               '  -->\n</addins>\n')
+        prefix = make_prefix(self.tmp, addins=src)
+        before = snapshot(prefix)
+        r = self.run_install(prefix)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('FAILED', r.stdout)
+        self.assertEqual(snapshot(prefix), before)
+
     def test_orphan_name_line_fails_untouched(self):
         src = ('<addins>\n  <addin\n     name="SigLink.dll"\n     path="C:\\x" />\n</addins>\n')
         prefix = make_prefix(self.tmp, addins=src)

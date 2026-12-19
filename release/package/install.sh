@@ -178,28 +178,34 @@ find_prefix_user() {
 # file it cannot handle fails cleanly); commit_addins makes a backup and moves it into place.
 # Sets REWRITE_DROPPED to the number of dropped entries.
 prepare_addins() {
-  local tmp="$ADDINS_XML.siglink-tmp.$$" rc dropped
-  dropped=$(SL_ENTRY="$1" LC_ALL=C awk '
-    BEGIN { entry = ENVIRON["SL_ENTRY"]; indent = "  "; dropped = 0; bad = 0; done = (entry == "") }
+  local tmp="$ADDINS_XML.siglink-tmp.$$" rc dropped nl=1
+  # A file without a final newline keeps none (awk prints records without ORS, see below).
+  [ -z "$(tail -c 1 "$ADDINS_XML")" ] || nl=0
+  dropped=$(SL_ENTRY="$1" SL_NL="$nl" LC_ALL=C awk '
+    BEGIN { entry = ENVIRON["SL_ENTRY"]; indent = "  "; dropped = 0; bad = 0; done = (entry == ""); ORS = ""; sep = "" }
     {
+      if (NR == 1) crlf = ($0 ~ /\r$/)
       low = tolower($0)
       named = (low ~ /[ \t]name[ \t]*=[ \t]*["'"'"']siglink[.]dll["'"'"']/)
-      if (named && low !~ /<addin[ \t]/) { bad = 1 }
+      if (named && (low !~ /<addin[ \t]/ || low ~ /<!--/ || low ~ /-->/)) { bad = 1 }
       if (named && low ~ /<addin[ \t]/) { dropped++; next }
       if (!done && low ~ /^[ \t]*<\/addins>/) {
-        eol = ($0 ~ /\r$/) ? "\r" : ""
-        printf "%s%s\n", indent entry, eol > OUT
+        eol = crlf ? "\r" : ""
+        printf "%s%s", sep indent entry, eol > OUT
+        sep = "\n"
         done = 1
       }
-      print > OUT
+      printf "%s%s", sep, $0 > OUT
+      sep = "\n"
     }
-    END { if (bad) exit 3; if (!done) exit 4; print dropped }
+    END { if (ENVIRON["SL_NL"] == "1") printf "\n" > OUT
+      if (bad) exit 3; if (!done) exit 4; print dropped }
   ' OUT="$tmp" "$ADDINS_XML") ; rc=$?
   if [ "$rc" -ne 0 ]; then
     rm -f "$tmp"
     if [ "$rc" = 3 ]; then
-      fail "A SigLink entry in addins.xml is spread over several lines: $ADDINS_XML" \
-        'Remove it by hand (or put it on one line), then run this again. Nothing was changed.'
+      fail "A SigLink entry in addins.xml is spread over several lines or inside a comment: $ADDINS_XML" \
+        'Remove it by hand (or put it on one line, outside comments), then run this again. Nothing was changed.'
     fi
     fail "addins.xml has no </addins> line to add the entry to: $ADDINS_XML" 'Nothing was changed.'
   fi

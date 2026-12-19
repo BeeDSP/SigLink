@@ -31,3 +31,4 @@ site/.astro/
 site/src/data/release.json
 site/.wrangler/
 site/public/_redirects
+__pycache__/
