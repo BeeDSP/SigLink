@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -134,6 +135,46 @@ class TestZipDir(unittest.TestCase):
                 subprocess.run(['unzip', '-q', z, '-d', out], check=True)
                 self.assertTrue(os.access(os.path.join(out, 'pkg', 'install.sh'), os.X_OK))
                 self.assertFalse(os.access(os.path.join(out, 'pkg', 'a.txt'), os.X_OK))
+
+
+class TestMainEndToEnd(NativeEsptoolBase):
+    def test_main_stages_zip_with_scripts_and_cli(self):
+        from unittest import mock
+        dist = os.path.join(self.tmp, 'dist')
+        plugin = os.path.join(self.tmp, 'SigLink.dll')
+        cli = os.path.join(self.tmp, 'cli')
+        et = os.path.join(self.tmp, 'et')
+        os.makedirs(cli)
+        os.makedirs(et)
+        for p, d in ((plugin, b'MZ-plugin'), (os.path.join(et, 'esptool.exe'), b'MZ'), (os.path.join(et, 'LICENSE'), b'l'),
+                     (os.path.join(et, 'README.md'), b'r')) + tuple(
+                         (os.path.join(cli, n), b'cli-' + n.encode()) for n in build_site.CLI_FILES):
+            with open(p, 'wb') as f:
+                f.write(d)
+        native = {}
+        for p in PLATFORMS:
+            native[p] = os.path.join(self.tmp, 'native-' + p)
+            with open(native[p], 'wb') as f:
+                f.write(b'bin-' + p.encode())
+
+        def fake_fw(chip, out_bin, skip):
+            with open(out_bin, 'wb') as f:
+                f.write(b'fw')
+
+        argv = ['build_site.py', '--plugin-dll', plugin, '--cli-dir', cli, '--skip-fw-build', '--skip-site']
+        with mock.patch.object(build_site, 'DIST', dist), mock.patch.object(sys, 'argv', argv), \
+                mock.patch.object(build_site, 'build_firmware', fake_fw), \
+                mock.patch.object(build_site, 'get_esptool', lambda cfg: et), \
+                mock.patch.object(build_site, 'native_esptool_binaries', lambda cfg: native):
+            build_site.main()
+        zips = [n for n in os.listdir(os.path.join(dist, 'release-assets')) if n.endswith('.zip')]
+        self.assertTrue(zips)
+        for z in zips:
+            with zipfile.ZipFile(os.path.join(dist, 'release-assets', z)) as zf:
+                info = {i.filename: i for i in zf.infolist()}
+            top = z[:-4]
+            self.assertEqual(info[top + '/install.sh'].external_attr >> 16, 0o100755)
+            self.assertIn(top + '/tools/siglinkcli/SigLinkCli.exe', info)
 
 
 class TestRequireCli(unittest.TestCase):

@@ -246,12 +246,14 @@ def zip_dir(src_dir, zip_path):
                     zf.writestr(zi, fh.read(), zipfile.ZIP_DEFLATED, 9)
 
 
+CLI_FILES = ('SigLinkCli.exe', 'SigLinkCli.exe.config', 'SigLink.dll')
+
+
 def require_cli(args):
     """The built SigLinkCli goes into the packages; a site-only rebuild (--packages-from) does not need it."""
     if args.packages_from:
         return
-    cli_files = ('SigLinkCli.exe', 'SigLinkCli.exe.config', 'SigLink.dll')
-    missing = [f for f in cli_files if not os.path.exists(os.path.join(args.cli_dir, f))]
+    missing = [f for f in CLI_FILES if not os.path.exists(os.path.join(args.cli_dir, f))]
     if missing:
         sys.exit('SigLinkCli not built (missing %s in %s)\n(build it: dotnet build plugin/SigLinkCli -c Release, or pass --cli-dir)'
                  % (', '.join(missing), args.cli_dir))
@@ -344,7 +346,7 @@ def main():
         for d in ('plugin', 'firmware', os.path.join('tools', 'esptool'), os.path.join('tools', 'siglinkcli')):
             os.makedirs(os.path.join(stage, d), exist_ok=True)
         shutil.copy2(args.plugin_dll, os.path.join(stage, 'plugin', 'SigLink.dll'))
-        for f in cli_files:
+        for f in ([] if args.packages_from else CLI_FILES):
             shutil.copy2(os.path.join(args.cli_dir, f), os.path.join(stage, 'tools', 'siglinkcli', f))
         build_firmware(chip, os.path.join(stage, 'firmware', fw_file), args.skip_fw_build)
         for f in ('esptool.exe', 'LICENSE', 'README.md'):
