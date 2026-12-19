@@ -77,19 +77,20 @@ staging; macOS was not tested there.
    `esptool-v4.14.0-<platform>` (platform `macos-arm64`, `macos-amd64`, `linux-amd64`,
    `linux-aarch64`; built by `release/build_site.py`, which also writes the version and
    the SHA-256 values into the script). It downloads once (about 13 MB), checks the
-   SHA-256 and caches it under the user's cache directory. `--esptool PATH` skips this.
+   SHA-256 and caches it in `~/Library/Caches/SigLink/esptool-<ver>/` (macOS) or
+   `${XDG_CACHE_HOME:-~/.cache}/siglink/esptool-<ver>/` (Linux). `--esptool PATH` skips this.
 4. Flashes, waits for the board and runs `SigLinkCli.exe` under Wine (from `tools/siglinkcli/`
    in the zip) to check the version and the I2C wiring (ADAU1701 0x34, EEPROM 0x50).
 
-Manual equivalent, as `plugin/install.ps1` does it: add an entry to
+Manual equivalent, as `plugin/install.ps1` does it: copy `SigLink.dll` into
+`<prefix>/drive_c/users/<user>/AppData/Local/SigLink/plugin/` and add an entry to
 `<prefix>/drive_c/users/<user>/AppData/Roaming/Analog Devices/SigmaStudio 4.7/addins.xml`:
 
 ```xml
-<addin name="SigLink.dll" path="C:\SigLink" Enabled="True" />
+<addin name="SigLink.dll" path="C:\users\<user>\AppData\Local\SigLink\plugin" Enabled="True" />
 ```
 
-Copy `SigLink.dll` into `<prefix>/drive_c/SigLink/`. A `Z:\...` path to the host
-filesystem also works.
+A `Z:\...` path to the host filesystem also works.
 
 ## 5. Why not System.IO.Ports under Wine (found 2026-12-19, Wine 11.0 / macOS)
 

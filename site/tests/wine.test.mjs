@@ -34,7 +34,7 @@ for (const [lang, re] of Object.entries(CAUTION)) {
       assert.ok(text.includes(s), `${page}: ${s}`);
     // one command installs plugin + firmware; no manual addins.xml path or install.bat on Wine
     assert.ok(text.includes('bash install.sh'), `${page}: bash install.sh`);
-    assert.ok(text.includes('--plugin-only') && text.includes('--port'), `${page}: options`);
+    assert.ok(text.includes('<addin') && text.includes('AppData/Local/SigLink/plugin') && text.includes('--plugin-only') && text.includes('--port'), `${page}: options`);
     for (const s of ['install.bat -FirmwareOnly', 'AppData/Roaming/Analog Devices/SigmaStudio 4.7/addins.xml', 'drive_c/SigLink/'])
       assert.ok(!text.includes(s), `${page}: must not mention ${s}`);
     // the plugin finds the board by itself now: no manual COM mapping, no build steps

@@ -58,7 +58,11 @@ SigmaStudio เป็นโปรแกรมสำหรับ Windows แต�
 
      สคริปต์จะติดตั้งปลั๊กอินลงใน prefix หาบอร์ด แฟลชเฟิร์มแวร์ แล้วตรวจการเชื่อมต่อและสาย I2C (ADAU1701 และ EEPROM) การรันครั้งแรกจะดาวน์โหลด esptool ด้วย บอร์ดที่รันเฟิร์มแวร์ปัจจุบันอยู่แล้วจะไม่ถูกแฟลชซ้ำ เว้นแต่ใส่ `--force`
    - ถ้าไม่ได้ตั้ง `WINEPREFIX` prefix คือ `~/.wine` ใช้ `bash install.sh --prefix <โฟลเดอร์>` สำหรับ prefix อื่น ตัวเลือกอื่น: `--plugin-only`, `--firmware-only`, `--port /dev/...` (เลือกพอร์ตอนุกรม), `--force` (แฟลชซ้ำ), `--esptool <ไฟล์>` (ใช้ esptool ของคุณเอง) `bash uninstall.sh` ถอนปลั๊กอิน เฟิร์มแวร์ยังอยู่บนบอร์ด
-   - ถ้าไม่ใช้สคริปต์ ติดตั้งเฉพาะปลั๊กอินได้โดยคัดลอก `SigLink.dll` เข้า prefix และเพิ่มบรรทัด `<addin>` ของมันใน `addins.xml` ของ SigmaStudio ดูส่วนสำหรับนักพัฒนาด้านล่าง
+   - ถ้าไม่ใช้สคริปต์ ให้คัดลอก `SigLink.dll` ไปที่ `<prefix>/drive_c/users/<user>/AppData/Local/SigLink/plugin/` ขณะที่ปิด SigmaStudio อยู่ ให้เพิ่มบรรทัดนี้ก่อน `</addins>` ในไฟล์ `addins.xml` ที่ `<prefix>/drive_c/users/<user>/AppData/Roaming/Analog Devices/SigmaStudio 4.7/`:
+
+     ```xml
+     <addin name="SigLink.dll" path="C:\users\<user>\AppData\Local\SigLink\plugin" Enabled="True" />
+     ```
 4. เปิด SigmaStudio ใน **Hardware Configuration** ลาก **SigLink** จาก **Communication Channels** ลงในหน้า บล็อกจะเชื่อมต่อเองและแสดง "SigLink fw X.Y (…)" จากนั้นทำต่อตามหน้า [SigmaStudio](/th/guide/sigmastudio/) (เพิ่ม ADAU1701 และต่อกับ SigLink) เหมือนบน Windows
 
 ## ตรวจ log

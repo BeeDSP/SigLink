@@ -58,7 +58,11 @@ SigmaStudio is a Windows program, but it runs on macOS and Linux through [Wine](
 
      It installs the plugin into the prefix, finds the board, flashes the firmware, then checks the connection and the I2C wiring (ADAU1701 and EEPROM). The first run also downloads esptool. A board that already runs the current firmware is left alone unless you ask for `--force`.
    - The prefix is `~/.wine` unless you set `WINEPREFIX`; use `bash install.sh --prefix <folder>` for another one. Other options: `--plugin-only`, `--firmware-only`, `--port /dev/...` (pick the serial port), `--force` (flash again), `--esptool <file>` (use your own esptool). `bash uninstall.sh` removes the plugin; the firmware stays on the board.
-   - Without the script, the plugin alone can be installed by copying `SigLink.dll` into the prefix and adding its `<addin>` line to SigmaStudio's `addins.xml`; see the developer notes below.
+   - Without the script, copy `SigLink.dll` to `<prefix>/drive_c/users/<user>/AppData/Local/SigLink/plugin/`. With SigmaStudio closed, add this line before `</addins>` in the `addins.xml` in `<prefix>/drive_c/users/<user>/AppData/Roaming/Analog Devices/SigmaStudio 4.7/`:
+
+     ```xml
+     <addin name="SigLink.dll" path="C:\users\<user>\AppData\Local\SigLink\plugin" Enabled="True" />
+     ```
 4. Start SigmaStudio. In **Hardware Configuration**, drag **SigLink** from **Communication Channels** onto the page: it connects by itself and shows "SigLink fw X.Y (…)". From here on, continue with the [SigmaStudio](/en/guide/sigmastudio/) page (adding the ADAU1701 and wiring it to SigLink), the same as on Windows.
 
 ## Checking the log
