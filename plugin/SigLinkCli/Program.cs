@@ -18,6 +18,8 @@ namespace SigLink.Cli
     ///   ewrite ADDR HEXBYTES...    EEPROM write (--dev 0x50 default here): WP off, write ≤ 1 page, poll, WP on
     ///   backup FILE                read the whole self-boot EEPROM (size auto-detected) into FILE
     ///   restore FILE               write FILE (.bin, or SigmaStudio E2Prom.Hex) to the EEPROM, verify
+    ///   hello                      print "fw MAJ.MIN caps 0xCCCC max_payload N" (exit 1 if no bridge)
+    ///   probe ADDR                 ack | nack | bus-stuck (exit 0 | 1 | 3; no bridge: exit 4). 0x34 reads reg 0x081C x2, else 1 byte at 0
     ///   bench                      time program/param reads and a 5120-byte program rewrite
     /// Close SigmaStudio first: only one program can own the COM port.
     /// </summary>
@@ -36,15 +38,16 @@ namespace SigLink.Cli
                 else if (a[i] == "--dev") { _dev = (byte)ParseNum(a[i + 1]); _devGiven = true; a.RemoveRange(i, 2); i--; }
                 else if (a[i] == "-v") { Log.Verbose = true; a.RemoveAt(i); i--; }
             }
-            if (a.Count == 0) { Console.WriteLine("usage: siglinkcli [--port COMx] [--dev 0x34] info|scan|read|write|safeload|reset|bench ..."); return 2; }
+            if (a.Count == 0) { Console.WriteLine("usage: siglinkcli [--port COMx] [--dev 0x34] info|scan|read|write|safeload|reset|bench|hello|probe ..."); return 2; }
 
             using (var t = new SerialLinkTransport(port))
             {
                 var connected = new ManualResetEventSlim();
                 t.ConnectionChanged += (c, n) => { if (c) connected.Set(); };
                 t.Start();
-                if (!connected.Wait(5000)) { Console.WriteLine("no SigLink bridge found"); return 1; }
-                Console.WriteLine("connected: " + t.DeviceName);
+                bool quiet = a[0] == "hello" || a[0] == "probe";   // one-line stdout contract for install.sh
+                if (!connected.Wait(5000)) { Console.WriteLine("no SigLink bridge found"); return a[0] == "probe" ? 4 : 1; }
+                if (!quiet) Console.WriteLine("connected: " + t.DeviceName);
                 try { return Run(t, a); }
                 catch (AggregateException e) { Console.WriteLine("error: " + e.InnerException?.Message); return 1; }
             }
@@ -56,6 +59,22 @@ namespace SigLink.Cli
             {
                 case "info":
                     return 0;
+                case "hello":
+                {
+                    var s = (SerialLinkTransport)t;
+                    Console.WriteLine(string.Format("fw {0}.{1} caps 0x{2:X4} max_payload {3}", s.FirmwareVersion >> 8, s.FirmwareVersion & 0xFF, s.Caps, s.MaxPayload));
+                    return 0;
+                }
+                case "probe":
+                {
+                    // Mirrors Test-Wiring in siglink-setup.ps1: ADAU1701 (0x34) reg 0x081C x2, anything else 1 byte at subaddress 0.
+                    byte dev = (byte)ParseNum(a[1]);
+                    var st = t.Run(ops => dev == 0x34 ? ops.Read(dev, 0x081C, 2, out _) : ops.Read(dev, 0, 1, out _)).Result;
+                    if (st == LinkStatus.Ok) { Console.WriteLine("ack"); return 0; }
+                    if (st == LinkStatus.I2cBus) { Console.WriteLine("bus-stuck"); return 3; }
+                    Console.WriteLine("nack");
+                    return 1;
+                }
                 case "scan":
                 {
                     var found = t.Run(ops => Enumerable.Range(0x08, 0x70)

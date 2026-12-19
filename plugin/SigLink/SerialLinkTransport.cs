@@ -52,6 +52,8 @@ namespace SigLink
         public string DeviceName => _connected ? _deviceName : null;
         public int MaxPayload => _maxPayload;
         public ushort Caps => _caps;
+        /// <summary>Raw firmware version from HELLO (major in the high byte, minor in the low byte).</summary>
+        public ushort FirmwareVersion { get; private set; }
 
         public void Start()
         {
@@ -291,6 +293,7 @@ namespace SigLink
                     {
                         _maxPayload = Math.Min(LinkProto.MaxPayload, max);
                         _caps = caps;
+                        FirmwareVersion = fw;
                         _deviceName = string.Format("SigLink fw {0}.{1} ({2})", fw >> 8, fw & 0xFF, name);
                         _connected = true;
                         Log.Info("transport: connected " + _deviceName + " max_payload=" + _maxPayload + " caps=0x" + caps.ToString("X4"));
