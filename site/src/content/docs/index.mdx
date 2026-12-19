@@ -10,3 +10,7 @@ import BoardCards from '../../components/BoardCards.astro';
 Nạp và tinh chỉnh ADAU1701 từ SigmaStudio {getRelease().sigmaStudioVersion} qua một board ESP32 giá rẻ cắm USB, thay cho mạch nạp USBi: Link-Compile-Download, kéo slider, Readback, và ghi chương trình vào EEPROM self-boot. Chọn đúng board bạn có: hai bộ cài dùng chung plugin, chỉ khác firmware và cách nối dây.
 
 <BoardCards />
+
+## Windows, macOS và Linux
+
+SigmaStudio và SigLink chạy trên Windows. Trên macOS và Linux, cả hai chạy được qua Wine: plugin tự tìm board, không cần cài driver hay gán cổng COM. Xem [macOS và Linux (Wine)](/guide/wine/). Hỗ trợ Wine có từ bản SigLink sau 0.4.0.

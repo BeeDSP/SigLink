@@ -6,7 +6,7 @@ test('every slug is built in every locale', () => {
   for (const lang of ['', 'en/', 'th/'])
     for (const slug of ['', 'start/requirements', 'guide/prepare', 'guide/wiring', 'guide/install',
                         'guide/sigmastudio', 'guide/reset-restore', 'guide/troubleshooting',
-                        'guide/uninstall', 'wiki/wine'])
+                        'guide/uninstall', 'guide/wine'])
       assert.ok(exists(`${lang}${slug}${slug ? '/' : ''}index.html`), lang + slug);
 });
 test('html lang per locale', () => {

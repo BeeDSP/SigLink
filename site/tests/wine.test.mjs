@@ -14,7 +14,7 @@ const CLOSE = { '': /đóng SigmaStudio/, en: /close SigmaStudio/, th: /ปิ�
 const CAUTION = { '': /mới test một phần/, en: /partly tested/i, th: /บางส่วน/ };
 
 for (const [lang, re] of Object.entries(CAUTION)) {
-  const page = lang ? `${lang}/wiki/wine` : 'wiki/wine';
+  const page = lang ? `${lang}/guide/wine` : 'guide/wine';
   test(`${page}: caution aside, key facts, no build instructions`, () => {
     assert.ok(exists(`${page}/index.html`), page);
     const h = html(page);
@@ -36,6 +36,9 @@ for (const [lang, re] of Object.entries(CAUTION)) {
       assert.ok(!text.includes(s), `${page}: must not mention ${s}`);
     assert.match(h, /<meta property="og:description" content="[^"]{20,}"/);
     assert.ok(h.includes('https://github.com/BeeDSP/SigLink/blob/main/docs/04-wine.md'));
+    // macOS / Linux tabs, synced across the page
+    assert.match(main, /data-sync-key="os"/);
+    assert.ok(main.includes('>macOS<') && main.includes('>Linux<'), `${page}: os tabs`);
     assertInternalLinksResolve(assert, page);
   });
 }
@@ -46,13 +49,13 @@ test('check-i18n lists a root page missing its en file', () => {
   try {
     cpSync(root, tmp, { recursive: true });
     const before = execFileSync('node', ['scripts/check-i18n.mjs', tmp], { encoding: 'utf8' });
-    rmSync(join(tmp, 'en/wiki/wine.mdx'));
+    rmSync(join(tmp, 'en/guide/wine.mdx'));
     const out = execFileSync('node', ['scripts/check-i18n.mjs', tmp], { encoding: 'utf8' });
-    assert.match(out, /^missing en: wiki\/wine$/m);
+    assert.match(out, /^missing en: guide\/wine$/m);
     assert.ok(!/missing th/.test(out));
     // delta only: pages already missing in the real tree must not matter
     const added = out.split('\n').filter((l) => l && !before.split('\n').includes(l));
-    assert.deepEqual(added, ['missing en: wiki/wine']);
+    assert.deepEqual(added, ['missing en: guide/wine']);
     assert.deepEqual(before.split('\n').filter((l) => l && !out.split('\n').includes(l)), []);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });

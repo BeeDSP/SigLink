@@ -124,11 +124,13 @@ site/public/                  guide/ screenshots, og/ link-preview images, favic
 site/functions/_middleware.js language redirect (Cloudflare Pages Functions)
 ```
 
-Pages (same slug in every language): `index` (landing), `start/requirements`, `guide/*`, `wiki/wine`.
+Pages (same slug in every language): `index` (landing), `start/requirements`, `guide/*` (including
+`guide/wine`, macOS and Linux through Wine).
 Adding a page: create the MDX file in `site/src/content/docs/` and the same path under `en/` and `th/`
 (a missing Thai page falls back to Vietnamese). Sidebar titles come from each language's frontmatter `title`,
 so nothing goes into the i18n strings. A `guide/*` page needs one line in the Guide list of
-`site/astro.config.mjs`; a `wiki/*` page needs none (the Wiki group autogenerates from `wiki/`). Then run
+`site/astro.config.mjs`. There is no Wiki group at the moment; for `wiki/*` pages, add one back to the sidebar
+(`{ label: 'Wiki', items: [{ autogenerate: { directory: 'wiki' } }] }`). Then run
 `npm run check-i18n` (lists pages missing in a language).
 
 ```

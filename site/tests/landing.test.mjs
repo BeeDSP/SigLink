@@ -50,3 +50,11 @@ test('board summaries in every locale', () => {
   assert.match(html('th'), /สายที่ต่อ: GPIO5 SDA, GPIO6 SCL, GPIO7 WP, GPIO8 RST, G/);
   assert.match(html('th'), /2×16 ขา สายที่ต่อ: GPIO35 SDA/);
 });
+
+test('landing: cross-platform section links to the Wine guide', () => {
+  for (const [p, href] of [['', '/guide/wine/'], ['en', '/en/guide/wine/'], ['th', '/th/guide/wine/']]) {
+    const h = html(p);
+    assert.match(h, /<h2[^>]*>Windows, macOS (và|and|และ) Linux<\/h2>/, p);
+    assert.ok(h.includes(`href="${href}"`), p);
+  }
+});
