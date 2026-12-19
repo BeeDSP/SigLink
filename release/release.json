@@ -15,6 +15,28 @@
     "url": "https://github.com/espressif/esptool/releases/download/v4.14.0/esptool-v4.14.0-windows-amd64.zip",
     "sha256": "de9f26e5de5b8e0ed59ce5477d1c1dc2216b4388929aefcfc5f8b127ac38fb22"
   },
+  "esptoolNative": {
+    "macos-arm64": {
+      "archive": "esptool-v4.14.0-macos-arm64.tar.gz",
+      "url": "https://github.com/espressif/esptool/releases/download/v4.14.0/esptool-v4.14.0-macos-arm64.tar.gz",
+      "sha256": "6a08b34589e2c59b83eb292662db7ab05b3bc349495741cba1ebc12e46829446"
+    },
+    "macos-amd64": {
+      "archive": "esptool-v4.14.0-macos-amd64.tar.gz",
+      "url": "https://github.com/espressif/esptool/releases/download/v4.14.0/esptool-v4.14.0-macos-amd64.tar.gz",
+      "sha256": "ce3115c914145be1b06ad8579d00e06240c7fb3c8aac45b81c0ea0f7d757414f"
+    },
+    "linux-amd64": {
+      "archive": "esptool-v4.14.0-linux-amd64.tar.gz",
+      "url": "https://github.com/espressif/esptool/releases/download/v4.14.0/esptool-v4.14.0-linux-amd64.tar.gz",
+      "sha256": "7892d8c8e04227dd4fa57dc03b504212c537794c6b27ff9042c0f35bc488bb1f"
+    },
+    "linux-aarch64": {
+      "archive": "esptool-v4.14.0-linux-aarch64.tar.gz",
+      "url": "https://github.com/espressif/esptool/releases/download/v4.14.0/esptool-v4.14.0-linux-aarch64.tar.gz",
+      "sha256": "2ac4cace2dcaf5705dac550291b93b66961af30ae17d1ccadfd1c3af06e2f152"
+    }
+  },
   "github": {
     "repo": "BeeDSP/SigLink"
   }

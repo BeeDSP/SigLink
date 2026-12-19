@@ -35,6 +35,24 @@ Where things go
              (backup of the previous file: addins.xml.siglink-backup)
   Log:       %LOCALAPPDATA%\SigLink\log.txt
 
+macOS / Linux (Wine)
+  Needs Wine with SigmaStudio {SIGMASTUDIO_VERSION} installed in a prefix. Extract the zip, then:
+    bash install.sh
+  Options:
+    --plugin-only      only (re)install the plugin
+    --firmware-only    only flash the firmware
+    --port /dev/...    use this serial port instead of auto-detect
+    --force            re-flash even if the board already runs this firmware
+    --prefix DIR       Wine prefix (default: $WINEPREFIX, then ~/.wine)
+    --esptool PATH     use this esptool instead of downloading one
+    --uninstall        remove the plugin (same as bash uninstall.sh)
+  Where things go (inside the prefix):
+    drive_c/users/<you>/AppData/Local/SigLink/plugin/SigLink.dll
+    drive_c/users/<you>/AppData/Roaming/Analog Devices/SigmaStudio {SIGMASTUDIO_VERSION}/addins.xml
+  The first run downloads esptool (about 13 MB, once) and caches it.
+  Linux: your user must be in the dialout group to open the serial port.
+  Guide: {SITE_URL}/en/guide/wine/
+
 Default wiring ({BOARD} -> ADAU1701 board header)
   {WIRING}
 

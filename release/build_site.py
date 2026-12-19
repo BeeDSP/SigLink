@@ -2,6 +2,10 @@
 """Build the SigLink release: one install package per board, then the Starlight site.
 
     dist/release-assets/SigLink-<rel>-<chip>.zip   attach these to the GitHub release v<rel>
+    dist/release-assets/esptool-<ver>-<platform>   attach these too: the bare native esptool binaries
+                                                   (macos-arm64, macos-amd64, linux-amd64, linux-aarch64)
+                                                   that install.sh downloads; extracted from the Espressif
+                                                   archives in release.json esptoolNative (SHA-256 checked)
     site/src/data/release.json                     release data for the site (not committed)
     site/dist/                                     the built site (Astro Starlight, see site/)
       _redirects                                   old /download/<zip> URLs -> the GitHub release
@@ -12,7 +16,8 @@ The site does not host the zips: every download button points at the GitHub rele
 per language); this script only supplies the release data (versions, zip sizes, SHA-256).
 
 Each zip holds SigLink-<rel>-<chip>/: install.bat, uninstall.bat, tools/siglink-setup.ps1,
-tools/esptool/ (pinned, SHA-256 checked), plugin/SigLink.dll, firmware/*.bin (bootloader +
+install.sh, uninstall.sh (macOS / Linux with Wine; mode 0755), tools/siglinkcli/ (SigLinkCli.exe,
+SigLinkCli.exe.config, SigLink.dll), tools/esptool/ (pinned, SHA-256 checked), plugin/SigLink.dll, firmware/*.bin (bootloader +
 partition table + app merged at 0x0), manifest.json, README.txt (points to the online guide),
 SHA256SUMS.txt.
 
@@ -23,6 +28,9 @@ Inputs:
   plugin DLL                       --plugin-dll (default: plugin/SigLink/bin/x86/Release/SigLink.dll,
                                    built on Windows with: dotnet build plugin/SigLink/SigLink.csproj
                                    -c Release -p:Platform=x86). The plugin is the same for every board.
+  SigLinkCli                       --cli-dir (default: plugin/SigLinkCli/bin/Release, built with:
+                                   dotnet build plugin/SigLinkCli -c Release); its SigLinkCli.exe,
+                                   SigLinkCli.exe.config and SigLink.dll go to tools/siglinkcli/
   firmware                         built here with ESP-IDF (run inside an ESP-IDF environment:
                                    export.sh / export.ps1), one build dir per chip: fw/build-<chip>
   Node.js + npm                    builds the site (npm ci runs when site/node_modules is missing)
@@ -32,8 +40,8 @@ Usage:
   python release/build_site.py --plugin-dll ... --skip-fw-build      # reuse fw/build-<chip>
   python release/build_site.py ... --packages-from DIR               # site-only change: keep released zips
   python release/build_site.py ... --skip-site                       # packages only (no release.json, no site build)
-GitHub release (assets = dist/release-assets/*.zip):
-  gh release create v<rel> --repo BeeDSP/SigLink --title "SigLink <rel>" --notes-file NOTES dist/release-assets/*.zip
+GitHub release (assets = dist/release-assets/*, the zips and the esptool-<ver>-<platform> binaries):
+  gh release create v<rel> --repo BeeDSP/SigLink --title "SigLink <rel>" --notes-file NOTES dist/release-assets/*
 Deploy (Cloudflare Pages; site/dist/ plus site/functions/_middleware.js, the language detection):
   cd site && npx wrangler pages deploy dist --project-name siglink --branch main
 """
@@ -46,6 +54,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.request
 import zipfile
 
@@ -130,6 +139,71 @@ def get_esptool(cfg):
     return os.path.join(d, 'esptool-windows-amd64')
 
 
+NATIVE_PLATFORMS = ('macos-arm64', 'macos-amd64', 'linux-amd64', 'linux-aarch64')
+
+
+def get_native_esptool(platform, cfg):
+    """Path of the bare `esptool` binary of one Espressif archive (cfg = release.json esptoolNative).
+    The archive is cached under CACHE and its SHA-256 checked; the binary is extracted once."""
+    c = cfg[platform]
+    os.makedirs(CACHE, exist_ok=True)
+    arch = os.path.join(CACHE, c['archive'])
+    if not os.path.exists(arch):
+        step('download ' + c['url'])
+        urllib.request.urlretrieve(c['url'], arch)
+    if sha256(arch) != c['sha256']:
+        os.remove(arch)
+        sys.exit('esptool archive SHA-256 mismatch: %s' % c['archive'])
+    d = os.path.join(CACHE, 'native-' + platform)
+    exe = os.path.join(d, 'esptool')
+    if not os.path.exists(exe):
+        os.makedirs(d, exist_ok=True)
+        if arch.endswith('.zip'):
+            with zipfile.ZipFile(arch) as zf:
+                names = [n for n in zf.namelist() if n.split('/')[-1] == 'esptool' and not n.endswith('/')]
+                data = zf.read(names[0]) if len(names) == 1 else None
+        else:
+            with tarfile.open(arch) as tf:
+                members = [m for m in tf.getmembers() if m.isfile() and m.name.split('/')[-1] == 'esptool']
+                data = tf.extractfile(members[0]).read() if len(members) == 1 else None
+        if data is None:
+            sys.exit('%s: expected exactly one file named esptool' % c['archive'])
+        with open(exe, 'wb') as f:
+            f.write(data)
+        os.chmod(exe, 0o755)
+    return exe
+
+
+def native_esptool_binaries(cfg):
+    """{platform: path of the extracted binary} for every platform in cfg['esptoolNative']."""
+    return {p: get_native_esptool(p, cfg['esptoolNative']) for p in NATIVE_PLATFORMS}
+
+
+def write_esptool_assets(assets, cfg, binaries):
+    """dist/release-assets/esptool-<ver>-<platform>: the bare binaries install.sh downloads."""
+    for p, path in binaries.items():
+        dst = os.path.join(assets, 'esptool-%s-%s' % (cfg['esptool']['version'], p))
+        shutil.copyfile(path, dst)
+        os.chmod(dst, 0o755)
+
+
+def stage_shell_scripts(stage, cfg, binaries):
+    """Fill install.sh (@KEY@, LF, mode 0755) and copy uninstall.sh into the stage dir."""
+    repo = cfg['github']['repo']
+    values = {
+        'RELEASE': cfg['release'], 'SITE_URL': cfg['site']['url'], 'ESPTOOL_VERSION': cfg['esptool']['version'],
+        # install.sh appends "/esptool-<version>-<platform>" itself: no trailing slash here
+        'ESPTOOL_BASE_URL': 'https://github.com/%s/releases/download/v%s' % (repo, cfg['release']),
+    }
+    for p in NATIVE_PLATFORMS:
+        values['ESPTOOL_SHA256_' + p.upper().replace('-', '_')] = sha256(binaries[p])
+    text = fill_at(read(os.path.join(REL, 'package', 'install.sh')), values)
+    write(os.path.join(stage, 'install.sh'), text.replace('\r', ''), crlf=False, encoding='ascii')
+    shutil.copyfile(os.path.join(REL, 'package', 'uninstall.sh'), os.path.join(stage, 'uninstall.sh'))
+    for n in ('install.sh', 'uninstall.sh'):
+        os.chmod(os.path.join(stage, n), 0o755)
+
+
 def fill_at(text, values):
     """Fill @KEY@ placeholders (shell scripts: {KEY} would clash with ${HOME}); exit on leftovers."""
     for k, v in values.items():
@@ -161,7 +235,12 @@ def zip_dir(src_dir, zip_path):
             dirs.sort()
             for f in sorted(files):
                 full = os.path.join(root, f)
-                zf.write(full, os.path.relpath(full, base))
+                mode = 0o100755 if f.endswith('.sh') else 0o100644
+                zi = zipfile.ZipInfo.from_file(full, os.path.relpath(full, base))
+                zi.external_attr = mode << 16
+                zi.compress_type = zipfile.ZIP_DEFLATED
+                with open(full, 'rb') as fh:
+                    zf.writestr(zi, fh.read(), zipfile.ZIP_DEFLATED, 9)
 
 
 def board_info(chip):
@@ -204,6 +283,8 @@ def build_site(cfg, built, repo):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--plugin-dll', default=os.path.join(REPO, 'plugin', 'SigLink', 'bin', 'x86', 'Release', 'SigLink.dll'))
+    ap.add_argument('--cli-dir', default=os.path.join(REPO, 'plugin', 'SigLinkCli', 'bin', 'Release'),
+                    help='built SigLinkCli (SigLinkCli.exe, SigLinkCli.exe.config, SigLink.dll)')
     ap.add_argument('--plugin-version', help='default: <Version> of plugin/SigLink/SigLink.csproj')
     ap.add_argument('--skip-fw-build', action='store_true', help='reuse fw/build-<chip> as is')
     ap.add_argument('--skip-site', action='store_true', help='build the packages only (no release.json, no site build)')
@@ -220,15 +301,23 @@ def main():
     if not os.path.exists(args.plugin_dll):
         sys.exit('plugin DLL not found: %s\n(build it on Windows: dotnet build plugin/SigLink/SigLink.csproj '
                  '-c Release -p:Platform=x86, or pass --plugin-dll)' % args.plugin_dll)
+    cli_files = ('SigLinkCli.exe', 'SigLinkCli.exe.config', 'SigLink.dll')
+    missing = [f for f in cli_files if not os.path.exists(os.path.join(args.cli_dir, f))]
+    if missing:
+        sys.exit('SigLinkCli not built (missing %s in %s)\n(build it: dotnet build plugin/SigLinkCli -c Release, or pass --cli-dir)'
+                 % (', '.join(missing), args.cli_dir))
     release = cfg['release']
     et = cfg['esptool']
     print('SigLink %s: plugin %s, firmware %s, esptool %s' % (release, plugin_version, fw_version, et['version']))
 
     esptool_dir = get_esptool(et)
+    native = None if args.packages_from else native_esptool_binaries(cfg)
     assets = os.path.join(DIST, 'release-assets')
     if os.path.exists(assets):
         shutil.rmtree(assets)
     os.makedirs(assets)
+    if native:
+        write_esptool_assets(assets, cfg, native)
     repo = cfg['github']['repo']
     tag = 'v' + release
     readme_t = read(os.path.join(REL, 'package', 'README.txt'))
@@ -242,9 +331,11 @@ def main():
         if os.path.exists(stage):
             shutil.rmtree(stage)
         shutil.copytree(os.path.join(REL, 'package'), stage)
-        for d in ('plugin', 'firmware', os.path.join('tools', 'esptool')):
+        for d in ('plugin', 'firmware', os.path.join('tools', 'esptool'), os.path.join('tools', 'siglinkcli')):
             os.makedirs(os.path.join(stage, d), exist_ok=True)
         shutil.copy2(args.plugin_dll, os.path.join(stage, 'plugin', 'SigLink.dll'))
+        for f in cli_files:
+            shutil.copy2(os.path.join(args.cli_dir, f), os.path.join(stage, 'tools', 'siglinkcli', f))
         build_firmware(chip, os.path.join(stage, 'firmware', fw_file), args.skip_fw_build)
         for f in ('esptool.exe', 'LICENSE', 'README.md'):
             shutil.copy2(os.path.join(esptool_dir, f), os.path.join(stage, 'tools', 'esptool', f))
@@ -252,8 +343,14 @@ def main():
             write(os.path.join(stage, dst), read(os.path.join(REPO, src)), crlf=True)
         write(os.path.join(stage, 'tools', 'esptool', 'SOURCE.txt'),
               'esptool %s, unmodified standalone build by Espressif Systems, GPLv2 (see LICENSE).\n'
-              'Source: https://github.com/espressif/esptool/tree/%s\nBinary: %s\n' % (et['version'], et['version'], et['url']),
+              'Source: https://github.com/espressif/esptool/tree/%s\nBinary: %s\n'
+              'Native builds (macOS, Linux) that install.sh downloads from the SigLink release, unmodified:\n%s\n'
+              % (et['version'], et['version'], et['url'],
+                 '\n'.join('  ' + cfg['esptoolNative'][p]['url'] for p in NATIVE_PLATFORMS)),
               crlf=True, encoding='ascii')
+        if native:
+            stage_shell_scripts(stage, cfg, native)
+        # (--packages-from: the released zips replace this stage below; install.sh stays unfilled here)
 
         manifest = {
             'release': release, 'chip': chip, 'board': b['board'],

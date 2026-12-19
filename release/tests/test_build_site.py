@@ -1,0 +1,135 @@
+"""build_site packaging: native esptool extraction, zip modes, filled install.sh. No network."""
+import hashlib
+import io
+import os
+import re
+import tarfile
+import tempfile
+import unittest
+import zipfile
+
+import helpers  # noqa: F401  (puts release/ on sys.path)
+import build_site
+
+PLATFORMS = ('macos-arm64', 'macos-amd64', 'linux-amd64', 'linux-aarch64')
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def make_tgz(path, member, data):
+    with tarfile.open(path, 'w:gz') as tf:
+        info = tarfile.TarInfo(member)
+        info.size = len(data)
+        tf.addfile(info, io.BytesIO(data))
+        other = tarfile.TarInfo(os.path.dirname(member) + '/espefuse')
+        other.size = 3
+        tf.addfile(other, io.BytesIO(b'xxx'))
+
+
+def make_zip(path, member, data):
+    with zipfile.ZipFile(path, 'w') as zf:
+        zf.writestr(member, data)
+        zf.writestr(os.path.dirname(member) + '/espefuse', b'xxx')
+
+
+class NativeEsptoolBase(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        self.tmp = self._td.name
+        self.old_cache = build_site.CACHE
+        build_site.CACHE = os.path.join(self.tmp, 'cache')
+        os.makedirs(build_site.CACHE)
+        self.addCleanup(setattr, build_site, 'CACHE', self.old_cache)
+
+    def fake_cfg(self):
+        """esptoolNative config whose archives already sit in the cache (so nothing is downloaded)."""
+        native, bins = {}, {}
+        for i, p in enumerate(PLATFORMS):
+            data = ('binary-%s-' % p).encode() * 50
+            name = 'esptool-v9-%s.tar.gz' % p
+            arch = os.path.join(build_site.CACHE, name)
+            make_tgz(arch, 'esptool-%s/esptool' % p, data)
+            native[p] = {'archive': name, 'url': 'https://example.invalid/' + name, 'sha256': sha(open(arch, 'rb').read())}
+            bins[p] = data
+        return native, bins
+
+
+class TestGetNativeEsptool(NativeEsptoolBase):
+    def test_extracts_from_tar_gz(self):
+        native, bins = self.fake_cfg()
+        for p in PLATFORMS:
+            path = build_site.get_native_esptool(p, native)
+            with open(path, 'rb') as f:
+                self.assertEqual(f.read(), bins[p])
+            self.assertEqual(os.path.basename(path), 'esptool')
+
+    def test_extracts_from_zip(self):
+        arch = os.path.join(build_site.CACHE, 'esptool-v9-linux-amd64.zip')
+        make_zip(arch, 'esptool-linux-amd64/esptool', b'zipbin')
+        cfg = {'linux-amd64': {'archive': os.path.basename(arch), 'url': 'https://example.invalid/x',
+                               'sha256': sha(open(arch, 'rb').read())}}
+        with open(build_site.get_native_esptool('linux-amd64', cfg), 'rb') as f:
+            self.assertEqual(f.read(), b'zipbin')
+
+    def test_wrong_archive_hash_exits(self):
+        native, _ = self.fake_cfg()
+        native['linux-amd64']['sha256'] = '0' * 64
+        with self.assertRaises(SystemExit):
+            build_site.get_native_esptool('linux-amd64', native)
+        self.assertFalse(os.path.exists(os.path.join(build_site.CACHE, native['linux-amd64']['archive'])))
+
+
+class TestZipDir(unittest.TestCase):
+    def test_modes_independent_of_disk(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, 'pkg')
+            os.makedirs(os.path.join(src, 'tools'))
+            for n, mode in (('install.sh', 0o644), ('uninstall.sh', 0o600), ('a.txt', 0o755), ('tools/b.sh', 0o644)):
+                p = os.path.join(src, n)
+                with open(p, 'w') as f:
+                    f.write('x\n')
+                os.chmod(p, mode)
+            z = os.path.join(tmp, 'o.zip')
+            build_site.zip_dir(src, z)
+            with zipfile.ZipFile(z) as zf:
+                modes = {i.filename: i.external_attr >> 16 for i in zf.infolist()}
+        self.assertEqual(modes['pkg/install.sh'], 0o100755)
+        self.assertEqual(modes['pkg/uninstall.sh'], 0o100755)
+        self.assertEqual(modes['pkg/tools/b.sh'], 0o100755)
+        self.assertEqual(modes['pkg/a.txt'], 0o100644)
+
+
+class TestStageShellScripts(NativeEsptoolBase):
+    def test_install_sh_filled(self):
+        native, bins = self.fake_cfg()
+        cfg = {'release': '7.8.9', 'site': {'url': 'https://siglink.test'}, 'github': {'repo': 'BeeDSP/SigLink'},
+               'esptool': {'version': 'v9'}, 'esptoolNative': native}
+        stage = os.path.join(self.tmp, 'stage')
+        os.makedirs(stage)
+        assets = os.path.join(self.tmp, 'assets')
+        os.makedirs(assets)
+        paths = build_site.native_esptool_binaries(cfg)
+        build_site.stage_shell_scripts(stage, cfg, paths)
+        with open(os.path.join(stage, 'install.sh'), 'rb') as f:
+            raw = f.read()
+        self.assertNotIn(b'\r', raw)
+        text = raw.decode('ascii')
+        self.assertEqual(re.findall(r'@[A-Z0-9_]+@', text), [])
+        self.assertIn("ESPTOOL_BASE_URL='https://github.com/BeeDSP/SigLink/releases/download/v7.8.9'", text)
+        self.assertIn("SigLink 7.8.9 setup", text)
+        for key, p in (('MACOS_ARM64', 'macos-arm64'), ('MACOS_AMD64', 'macos-amd64'),
+                       ('LINUX_AMD64', 'linux-amd64'), ('LINUX_AARCH64', 'linux-aarch64')):
+            self.assertIn("ESPTOOL_SHA256_%s='%s'" % (key, sha(bins[p])), text)
+        self.assertTrue(os.path.exists(os.path.join(stage, 'uninstall.sh')))
+        self.assertTrue(os.access(os.path.join(stage, 'install.sh'), os.X_OK))
+        build_site.write_esptool_assets(assets, cfg, paths)
+        for p in PLATFORMS:
+            with open(os.path.join(assets, 'esptool-v9-' + p), 'rb') as f:
+                self.assertEqual(f.read(), bins[p])
+
+
+if __name__ == '__main__':
+    unittest.main()
