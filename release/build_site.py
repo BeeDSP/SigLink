@@ -130,6 +130,16 @@ def get_esptool(cfg):
     return os.path.join(d, 'esptool-windows-amd64')
 
 
+def fill_at(text, values):
+    """Fill @KEY@ placeholders (shell scripts: {KEY} would clash with ${HOME}); exit on leftovers."""
+    for k, v in values.items():
+        text = text.replace('@%s@' % k, v)
+    left = re.findall(r'@[A-Z0-9_]+@', text)
+    if left:
+        sys.exit('unfilled placeholder(s): %s' % sorted(set(left)))
+    return text
+
+
 def fill(text, values, fragments):
     for k, v in fragments.items():
         text = text.replace('{{%s}}' % k, v)
