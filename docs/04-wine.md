@@ -54,6 +54,19 @@ staging; macOS was not tested there.
   - Or set it in the registry: `HKLM\Software\Wine\Ports` → `"COM5"="/dev/cu.usbmodem1101"`.
 - On Linux, Wine maps `/dev/ttyACM*` automatically. The user must be in the
   `dialout` group.
+- On macOS (Homebrew `wine-stable` 11.0, tested 2026-12-19), Wine creates **no** COM
+  port for the board: `dosdevices/` holds only `c:` and `z:`. Register it by hand, with
+  SigmaStudio closed. A bare `dosdevices/com5` symlink is not enough: the plugin reads
+  `HKLM\HARDWARE\DEVICEMAP\SERIALCOMM`, which only mountmgr fills in.
+
+  ```bash
+  WINE="/Applications/Wine Stable.app/Contents/Resources/wine/bin/wine"
+  "$WINE" reg add 'HKLM\Software\Wine\Ports' /v COM5 /t REG_SZ /d /dev/cu.usbmodem14201 /f
+  "$WINE"server -k   # next start: SERIALCOMM has COM5, dosdevices/com5 -> /dev/cu.usbmodem14201
+  ```
+
+  Use `/dev/cu.*`, never `/dev/tty.*`: opening `tty.*` blocks until DCD is asserted. The
+  `usbmodemNNNNN` name depends on the physical USB port.
 
 ## 4. Installing the plugin
 
@@ -67,7 +80,15 @@ Do the same as `plugin/install.ps1`: add an entry to
 Copy `SigLink.dll` into `<prefix>/drive_c/SigLink/`. A `Z:\...` path to the host
 filesystem also works.
 
-## 5. Test checklist
+## 5. Status on macOS (2026-12-19, open)
+
+With COM5 registered, the plugin logs the Wine line but then nothing. `Probe()` logs
+every outcome, so the worker is stuck inside it. Under Wine the plugin now logs each probe
+step (`probe COM5: open` / `opened, purge` / `HELLO`), so the last line shows where it
+stalls. `SigLinkCli.exe --port COM5 info` (run from the plugin folder with SigmaStudio
+closed) does the same probe without SigmaStudio.
+
+## 6. Test checklist
 
 1. SigmaStudio starts, and the SigLink block appears in the Hardware Configuration toolbox.
 2. The log shows the Wine line, and the block connects ("SigLink fw X.Y (COMx)").

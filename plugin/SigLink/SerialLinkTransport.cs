@@ -263,6 +263,9 @@ namespace SigLink
         private bool Probe(string name)
         {
             SerialPort p = null;
+            // Under Wine each serial call can stall where Windows never does; log every step
+            // so a hang shows up as the last line in the log.
+            Action<string> step = WineHost.IsWine ? (Action<string>)(m => Log.Info("probe " + name + ": " + m)) : _ => { };
             try
             {
                 p = new SerialPort(name, 115200)
@@ -276,11 +279,14 @@ namespace SigLink
                     ReadBufferSize = 65536,
                     WriteBufferSize = 65536,
                 };
+                step("open");
                 p.Open();
+                step("opened, purge");
                 p.DiscardInBuffer();
                 _port = p;
                 _parser.Clear();
 
+                step("HELLO");
                 var st = ExchangeOnce(LinkProto.CmdHello, new byte[0], HelloTimeoutMs, out var rsp);
                 if (st == LinkStatus.Ok && TryParseHello(rsp, out var proto, out var fw, out var max, out var caps))
                 {
