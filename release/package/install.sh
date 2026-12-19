@@ -251,10 +251,159 @@ uninstall_plugin() {
   say '   The board firmware is left as is.'
 }
 
-# --- 2. firmware (filled in by later changes) -----------------------------------
+# --- 2. firmware: board detection and esptool ---------------------------------
+
+SYSFS="${SIGLINK_SYSFS:-/sys}"
+DEV_DIR="${SIGLINK_DEV:-/dev}"
+OS_NAME=$(uname -s 2>/dev/null)
+BRIDGE_PORT=''
+ESPTOOL=''
+
+# find_ports PID: device paths of USB devices with VID 303a and this PID (4 hex digits), one
+# per line. Other vendors' ports are never listed, so they are never opened.
+find_ports() {
+  local want="$1" d vid pid out
+  if [ "$OS_NAME" = Darwin ]; then
+    for cls in IOUSBHostDevice IOUSBDevice; do
+      out=$(ioreg -r -c "$cls" -l 2>/dev/null | awk -v want="$want" '
+        /\+-o / { if ($0 ~ /<class (IOUSBHostDevice|IOUSBDevice)[,>]/) { vid = ""; pid = "" } }
+        /"idVendor" = / { vid = $NF + 0 }
+        /"idProduct" = / { pid = $NF + 0 }
+        /"IOCalloutDevice" = / {
+          p = $NF; gsub(/"/, "", p)
+          if (vid == 12346 && sprintf("%04x", pid) == want) print p
+        }')
+      [ -n "$out" ] && { printf '%s\n' "$out"; return 0; }
+    done
+    return 0
+  fi
+  for d in "$SYSFS"/class/tty/ttyACM*; do
+    [ -e "$d/device" ] || continue
+    vid=''; pid=''
+    read -r vid < "$d/device/../idVendor" 2>/dev/null
+    read -r pid < "$d/device/../idProduct" 2>/dev/null
+    vid=$(printf '%s' "$vid" | tr 'A-F' 'a-f'); pid=$(printf '%s' "$pid" | tr 'A-F' 'a-f')
+    if [ "$vid" = 303a ] && [ "$pid" = "$want" ]; then printf '%s\n' "$DEV_DIR/$(basename "$d")"; fi
+  done
+}
+
+fail_no_board() {
+  fail 'no SigLink board found (USB VID 303A / PID 1001).' \
+    "- Plug the board in with a USB DATA cable (charge-only cables do not work), straight into the board's USB connector." \
+    '- Try another USB port or cable; avoid unpowered hubs.' \
+    "- Then run this again (or: install.sh --port /dev/...)."
+}
+
+# select_bridge [allow-none]: sets BRIDGE_PORT. --port wins (must exist); several bridges and
+# no --port: ask. With allow-none and no board, returns 1 instead of failing.
+select_bridge() {
+  local ports n i p count
+  BRIDGE_PORT=''
+  if [ -n "$PORT" ]; then
+    [ -e "$PORT" ] || fail "Port not found: $PORT"
+    BRIDGE_PORT="$PORT"
+    return 0
+  fi
+  ports=$(find_ports 1001)
+  if [ -z "$ports" ]; then
+    [ -n "$1" ] && return 1
+    fail_no_board
+  fi
+  count=$(printf '%s\n' "$ports" | wc -l | tr -d ' ')
+  if [ "$count" = 1 ]; then BRIDGE_PORT="$ports"; return 0; fi
+  say '   Several boards are connected:'
+  i=0
+  for p in $ports; do i=$((i + 1)); say "     [$i] $p"; done
+  printf '   Which one to flash? 1..%s ' "$count"
+  read -r n || n=''
+  case "$n" in ''|*[!0-9]*) fail 'Cancelled.' ;; esac
+  if [ "$n" -lt 1 ] || [ "$n" -gt "$count" ]; then fail 'Cancelled.'; fi
+  BRIDGE_PORT=$(printf '%s\n' "$ports" | sed -n "${n}p")
+}
+
+# check_port_access DEV: Linux only, needs read and write permission on the node.
+check_port_access() {
+  [ "$OS_NAME" = Darwin ] && return 0
+  [ -e "$1" ] || fail "Port not found: $1"
+  if [ ! -r "$1" ] || [ ! -w "$1" ]; then
+    fail "No permission to use $1." \
+      'Add yourself to the serial group once, then log out and in again:' \
+      '  sudo usermod -aG dialout $USER' \
+      '(Arch and some others call the group uucp.)'
+  fi
+}
+
+file_sha256() {
+  if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'
+  else sha256sum "$1" | awk '{print $1}'; fi
+}
+
+# download URL FILE
+download() {
+  if command -v curl >/dev/null 2>&1; then curl -fL --retry 2 -o "$2" "$1"
+  elif command -v wget >/dev/null 2>&1; then wget -O "$2" "$1"
+  else return 127; fi
+}
+
+# get_esptool: sets ESPTOOL to an executable whose SHA-256 matches the pinned value.
+get_esptool() {
+  local arch plat want dir exe part got size
+  if [ -n "$ESPTOOL_PATH" ]; then
+    [ -f "$ESPTOOL_PATH" ] && [ -x "$ESPTOOL_PATH" ] || fail "esptool not found or not executable (--esptool): $ESPTOOL_PATH"
+    ESPTOOL="$ESPTOOL_PATH"
+    return 0
+  fi
+  arch=$(uname -m 2>/dev/null)
+  case "$OS_NAME/$arch" in
+    Darwin/arm64) plat=macos-arm64; want="$ESPTOOL_SHA256_MACOS_ARM64" ;;
+    Darwin/x86_64) plat=macos-amd64; want="$ESPTOOL_SHA256_MACOS_AMD64" ;;
+    Linux/x86_64) plat=linux-amd64; want="$ESPTOOL_SHA256_LINUX_AMD64" ;;
+    Linux/aarch64|Linux/arm64) plat=linux-aarch64; want="$ESPTOOL_SHA256_LINUX_AARCH64" ;;
+    *) fail "No prebuilt esptool for $OS_NAME $arch." \
+         'Install esptool yourself and pass it with --esptool PATH.' ;;
+  esac
+  if [ "$OS_NAME" = Darwin ]; then dir="$HOME/Library/Caches/SigLink/esptool-$ESPTOOL_VERSION"
+  else dir="${XDG_CACHE_HOME:-$HOME/.cache}/siglink/esptool-$ESPTOOL_VERSION"; fi
+  exe="$dir/esptool"
+  part="$dir/esptool.part"
+  if [ ! -f "$exe" ] || [ "$(file_sha256 "$exe")" != "$want" ]; then
+    mkdir -p "$dir" || fail "Cannot create $dir"
+    rm -f "$exe" "$part"
+    say "   Downloading esptool $ESPTOOL_VERSION ($plat); this happens once, it is cached in $dir"
+    if ! download "$ESPTOOL_BASE_URL/esptool-$ESPTOOL_VERSION-$plat" "$part"; then
+      rm -f "$part"
+      fail "Download of esptool failed ($ESPTOOL_BASE_URL/esptool-$ESPTOOL_VERSION-$plat)." \
+        'Check the network (and that curl or wget exists), or pass your own with --esptool PATH.'
+    fi
+    got=$(file_sha256 "$part")
+    if [ "$got" != "$want" ]; then
+      rm -f "$part"
+      fail 'Downloaded esptool does not match its pinned SHA-256; it was deleted.' \
+        "expected $want" "got      $got"
+    fi
+    chmod +x "$part" && mv -f "$part" "$exe" || fail "Cannot install esptool into $dir"
+    size=$(wc -c < "$exe" | tr -d ' ')
+    ok "esptool downloaded ($size bytes)"
+  fi
+  [ "$OS_NAME" = Darwin ] && { xattr -d com.apple.quarantine "$exe" >/dev/null 2>&1 || true; }
+  ESPTOOL="$exe"
+}
 
 firmware_phase() {
-  :
+  local board rom
+  step "Firmware $FIRMWARE_VERSION -> board"
+  if ! select_bridge allow-none; then
+    rom=$(find_ports 0002 | head -n 1)
+    [ -n "$rom" ] || fail_no_board
+    ok "ESP32-S2 in download mode (ROM) on $rom"
+    BRIDGE_PORT="$rom"
+  else
+    ok "board on $BRIDGE_PORT"
+  fi
+  board="$BRIDGE_PORT"
+  check_port_access "$board"
+  get_esptool
+  say "   esptool: $ESPTOOL"
 }
 
 # --- main -----------------------------------------------------------------------

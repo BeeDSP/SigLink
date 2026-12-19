@@ -1,0 +1,30 @@
++-o Root  <class IORegistryEntry, id 0x100000100, retain 25>
+  +-o AppleT8103PCIe  <class IOPlatformExpertDevice, id 0x100000110, registered, matched, active, busy 0 (0 ms), retain 40>
+    +-o USB2.0 Hub@14100000  <class IOUSBHostDevice, id 0x100000a01, registered, matched, active, busy 0 (1 ms), retain 20>
+    | {
+    |   "idProduct" = 21760
+    |   "idVendor" = 1507
+    |   "USB Product Name" = "USB2.0 Hub"
+    | }
+    |
+    +-o Logitech Receiver@14200000  <class IOUSBHostDevice, id 0x100000b02, registered, matched, active, busy 0 (1 ms), retain 22>
+    | {
+    |   "idProduct" = 50475
+    |   "idVendor" = 1133
+    | }
+    | +-o IOUSBHostInterface@0  <class IOUSBHostInterface, id 0x100000b03, registered, matched, active, busy 0 (0 ms), retain 8>
+    |
+    +-o USB JTAG_serial debug unit@14201000  <class IOUSBHostDevice, id 0x100000c04, registered, matched, active, busy 0 (2 ms), retain 24>
+      {
+        "idProduct" = 4097
+        "idVendor" = 12346
+        "USB Product Name" = "USB JTAG/serial debug unit"
+      }
+      +-o AppleUSBACMControl@0  <class AppleUSBACMControl, id 0x100000c05, registered, matched, active, busy 0 (0 ms), retain 6>
+      +-o IOUSBHostInterface@1  <class IOUSBHostInterface, id 0x100000c06, registered, matched, active, busy 0 (0 ms), retain 8>
+        +-o AppleUSBACMData  <class AppleUSBACMData, id 0x100000c07, registered, matched, active, busy 0 (0 ms), retain 7>
+          +-o IOSerialBSDClient  <class IOSerialBSDClient, id 0x100000c08, registered, matched, active, busy 0 (0 ms), retain 6>
+            {
+              "IOCalloutDevice" = "/dev/cu.usbmodem14201"
+              "IODialinDevice" = "/dev/tty.usbmodem14201"
+            }

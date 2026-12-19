@@ -34,13 +34,13 @@ def write_bytes(path, data):
         f.write(data)
 
 
-def make_package(tmp, chip, dirname='SigLink-9.9.9-%s'):
+def make_package(tmp, chip, dirname='SigLink-9.9.9-%s', fill=None):
     """Filled install.sh + uninstall.sh + manifest + dummy payload. Returns the package dir."""
     pkg = os.path.join(tmp, dirname % chip if '%s' in dirname else dirname)
     for name in ('install.sh', 'uninstall.sh'):
         with open(os.path.join(PKG_TEMPLATE, name), encoding='ascii', newline='') as f:
             text = f.read()
-        data = build_site.fill_at(text, FILL).encode('ascii')
+        data = build_site.fill_at(text, dict(FILL, **(fill or {}))).encode('ascii')
         write_bytes(os.path.join(pkg, name), data)
         os.chmod(os.path.join(pkg, name), 0o755)
     fw = 'siglink-%s-fw1.4.bin' % chip
@@ -71,6 +71,23 @@ def make_prefix(tmp, user='me', addins=DEFAULT_ADDINS, sigmastudio=True, name='p
         data = addins if isinstance(addins, bytes) else addins.encode('utf-8')
         write_bytes(os.path.join(ss_dir(prefix, user), 'addins.xml'), data)
     return prefix
+
+
+def make_sysfs(tmp, ports=(), name='sys'):
+    """Fake Linux sysfs: class/tty/<tty>/device -> USB interface dir; idVendor/idProduct in its parent
+    (the USB device dir), like the real tree. ports = [(tty name, vid, pid), ...]. Returns the root."""
+    root = os.path.join(tmp, name)
+    os.makedirs(os.path.join(root, 'class', 'tty'), exist_ok=True)
+    for i, (tty, vid, pid) in enumerate(ports):
+        usbdev = os.path.join(root, 'devices', 'pci0', 'usb3', '3-%d' % (i + 1))
+        iface = os.path.join(usbdev, '3-%d:1.0' % (i + 1))
+        os.makedirs(iface, exist_ok=True)
+        write_bytes(os.path.join(usbdev, 'idVendor'), (vid + '\n').encode())
+        write_bytes(os.path.join(usbdev, 'idProduct'), (pid + '\n').encode())
+        ttydir = os.path.join(root, 'class', 'tty', tty)
+        os.makedirs(ttydir, exist_ok=True)
+        os.symlink(os.path.relpath(iface, ttydir), os.path.join(ttydir, 'device'))
+    return root
 
 
 def stub(bindir, name, script=''):
