@@ -18,8 +18,8 @@ namespace SigLink.Cli
     ///   ewrite ADDR HEXBYTES...    EEPROM write (--dev 0x50 default here): WP off, write ≤ 1 page, poll, WP on
     ///   backup FILE                read the whole self-boot EEPROM (size auto-detected) into FILE
     ///   restore FILE               write FILE (.bin, or SigmaStudio E2Prom.Hex) to the EEPROM, verify
-    ///   hello                      print "fw MAJ.MIN caps 0xCCCC max_payload N" (exit 1 if no bridge)
-    ///   probe ADDR                 ack | nack | bus-stuck (exit 0 | 1 | 3; no bridge: exit 4). 0x34 reads reg 0x081C x2, else 1 byte at 0
+    ///   hello                      print "fw MAJ.MIN caps 0xCCCC max_payload N" (exit 0; no bridge: exit 1; transport error: exit 5)
+    ///   probe ADDR                 ack | nack | bus-stuck (exit 0 | 1 | 3; no bridge: exit 4; transport error: exit 5). 0x34 reads reg 0x081C x2, else 1 byte at 0
     ///   bench                      time program/param reads and a 5120-byte program rewrite
     /// Close SigmaStudio first: only one program can own the COM port.
     /// </summary>
@@ -49,7 +49,12 @@ namespace SigLink.Cli
                 if (!connected.Wait(5000)) { Console.WriteLine("no SigLink bridge found"); return a[0] == "probe" ? 4 : 1; }
                 if (!quiet) Console.WriteLine("connected: " + t.DeviceName);
                 try { return Run(t, a); }
-                catch (AggregateException e) { Console.WriteLine("error: " + e.InnerException?.Message); return 1; }
+                catch (AggregateException e)
+                {
+                    // hello/probe: distinct exit 5 (transport error), nothing parseable on stdout; stderr only
+                    if (quiet) { Console.Error.WriteLine("error: " + e.InnerException?.Message); return 5; }
+                    Console.WriteLine("error: " + e.InnerException?.Message); return 1;
+                }
             }
         }
 
