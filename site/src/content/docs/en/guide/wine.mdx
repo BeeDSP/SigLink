@@ -5,10 +5,8 @@ description: "Use SigmaStudio and SigLink on macOS or Linux through Wine: requir
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-<Aside type="caution" title="Partly tested">
-Wine support is **partly tested**. On Linux (Ubuntu 22.04, Wine 11.0) SigmaStudio 4.7 installs from the official installer, `install.sh` installs the plugin and flashes an ESP32-C3, and the SigLink block connects. On macOS (Homebrew Wine 11.0) only the plugin part is tested: it finds the board and talks to it. `install.sh` on macOS, the ESP32-S2 flashing steps, and full use inside SigmaStudio are not confirmed yet.
-
-**Needs the next SigLink release:** Wine support exists only in a plugin newer than 0.3.0, and `install.sh` is only in the zip of that release. The current download (v0.4.0, plugin 0.3.0) does **not** include them yet.
+<Aside type="caution" title="SigLink 0.5.0 or newer">
+Wine support needs **SigLink 0.5.0 or newer** (plugin 0.4.0); `install.sh` is in its zips. Tested on Linux (Ubuntu 22.04, Wine 11.0) and macOS (Wine 11.0) with an ESP32-C3: `install.sh` installs the plugin and flashes the board, and the SigLink block connects. The ESP32-S2 under Wine is **not tested yet**.
 </Aside>
 
 SigmaStudio is a Windows program, but it runs on macOS and Linux through [Wine](https://www.winehq.org/), and so does the SigLink plugin. SigmaStudio's own TCP/IP channel (TCPIP1701) is buggy and is not used or recommended; under Wine, use the SigLink channel.

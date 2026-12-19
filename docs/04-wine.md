@@ -1,8 +1,10 @@
 # SigLink under Wine (Linux / macOS)
 
-Status: **works on macOS** (Wine 11.0, ESP32-C3, CLI tested 2026-12-19; SigmaStudio run
-pending). Linux untested. SigmaStudio's own TCP/IP channel (TCPIP1701) is buggy and is not
-used; Wine support goes through the SigLink serial channel only.
+Status: **works on macOS and Linux** with an ESP32-C3 (Wine 11.0, tested 2026-12-19:
+`install.sh` installs the plugin and flashes the board, the SigLink block connects). Ships in
+SigLink 0.5.0 (plugin 0.4.0). ESP32-S2 under Wine not tested yet. SigmaStudio's own TCP/IP
+channel (TCPIP1701) is buggy and is not used; Wine support goes through the SigLink serial
+channel only.
 
 ## 1. What the plugin does under Wine
 
@@ -184,7 +186,7 @@ everything beyond the plugin (including `install.sh`, see §8).
 ## 8. Install walkthrough as done on real machines
 
 The exact steps used on the two test machines, kept so the user guide (site wiki) can be
-written from them. Both use Wine 11.0. Status 2026-12-19: on Linux, install done and the block connects to the C3.
+written from them. Both use Wine 11.0. Status 2026-12-19: on Linux and macOS, `install.sh` done and the block connects to the C3.
 
 ### Linux: Ubuntu 22.04, WineHQ `winehq-stable` 11.0
 

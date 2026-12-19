@@ -7,11 +7,11 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { html, plain, exists, assertInternalLinksResolve } from './helpers.mjs';
 
-const NEEDS_RELEASE = { '': /bản phát hành sau/, en: /next SigLink release/, th: /รุ่นถัดไป/ };
+const NEEDS_RELEASE = { '': /SigLink 0\.5\.0 trở lên/, en: /SigLink 0\.5\.0 or newer/, th: /SigLink 0\.5\.0 ขึ้นไป/ };
 const FIRMWARE = { '': /--firmware-only/, en: /--firmware-only/, th: /--firmware-only/ };
 const CLOSE = { '': /đóng SigmaStudio/, en: /close SigmaStudio/, th: /ปิด SigmaStudio/ };
 
-const CAUTION = { '': /mới test một phần/, en: /partly tested/i, th: /บางส่วน/ };
+const CAUTION = { '': /chưa được test/, en: /not tested yet/, th: /ยังไม่ได้ทดสอบ/ };
 
 for (const [lang, re] of Object.entries(CAUTION)) {
   const page = lang ? `${lang}/guide/wine` : 'guide/wine';
@@ -25,7 +25,7 @@ for (const [lang, re] of Object.entries(CAUTION)) {
     const asideText = plain(main.slice(firstAside, main.indexOf('</aside>', firstAside)));
     assert.match(asideText, re);
     assert.match(asideText, NEEDS_RELEASE[lang], 'version requirement in the aside');
-    assert.match(asideText, /0\.3\.0/);
+    assert.match(asideText, /plugin 0\.4\.0|ปลั๊กอิน 0\.4\.0/);
     assert.match(asideText, /install\.sh/, 'aside names install.sh');
     assert.match(text, FIRMWARE[lang], 'firmware note');
     assert.match(text, CLOSE[lang], 'close SigmaStudio before editing addins.xml');
