@@ -33,7 +33,7 @@ namespace SigLink
         private volatile bool _stopping;
         private volatile bool _connected;
         private volatile string _deviceName;
-        private SerialPort _port;
+        private ISerialIo _port;
         private byte _seq;
         private int _maxPayload = LinkProto.MaxPayload;
         private ushort _caps;
@@ -158,11 +158,9 @@ namespace SigLink
                     var p = _port;
                     if (p != null)
                     {
-                        // usbser.sys only sends SET_CONTROL_LINE_STATE when DTR is (re)written,
-                        // so rewrite DTR (still low) after each RTS change, like esptool does.
-                        p.RtsEnable = true; p.DtrEnable = false;
+                        p.SetLines(rts: true, dtr: false);
                         Thread.Sleep(100);
-                        p.RtsEnable = false; p.DtrEnable = false;
+                        p.SetLines(rts: false, dtr: false);
                     }
                     tcs.TrySetResult(true);
                 }
@@ -174,9 +172,8 @@ namespace SigLink
         private void IdleCheck()
         {
             if (!_connected) return;
-            var name = _port?.PortName;
-            bool present = name != null && _port.IsOpen &&
-                           (_fixedPort != null || SerialPort.GetPortNames().Contains(name, StringComparer.OrdinalIgnoreCase));
+            var name = _port?.Name;
+            bool present = name != null && (_fixedPort != null || IsPresent(name));
             if (!present)
             {
                 Lost("port " + name + " disappeared");
@@ -234,10 +231,13 @@ namespace SigLink
             if (WineHost.IsWine)
             {
                 // Wine's WMI has no USB PnP tree: the VID/PID query returns nothing instead of
-                // throwing. COM ports come from Wine's mountmgr (ttyACM*/ttyUSB*/cu.*), so
-                // probe each with HELLO; the back-off keeps us off ports that don't answer.
-                Log.Once("wine", "transport: " + WineHost.Description + ", probing every COM port");
-                return SerialPort.GetPortNames().Distinct().ToList();
+                // throwing. Wine maps no COM port for the board on macOS either, so list the host's
+                // USB CDC devices and probe each with HELLO; the back-off keeps us off ports that
+                // don't answer.
+                var ports = WineSerialIo.HostPorts();
+                Log.Once("wine", "transport: " + WineHost.Description + ", probing /dev/cu.usbmodem*, /dev/ttyACM*");
+                Log.Once("wine-ports|" + string.Join(",", ports), "transport: host ports: " + (ports.Count > 0 ? string.Join(", ", ports) : "none"));
+                return ports;
             }
             try
             {
@@ -260,27 +260,20 @@ namespace SigLink
             }
         }
 
+        private static bool IsPresent(string name) =>
+            WineHost.IsWine ? WineSerialIo.IsPresent(name)
+                            : SerialPort.GetPortNames().Contains(name, StringComparer.OrdinalIgnoreCase);
+
         private bool Probe(string name)
         {
-            SerialPort p = null;
+            ISerialIo p = null;
             // Under Wine each serial call can stall where Windows never does; log every step
             // so a hang shows up as the last line in the log.
             Action<string> step = WineHost.IsWine ? (Action<string>)(m => Log.Info("probe " + name + ": " + m)) : _ => { };
             try
             {
-                p = new SerialPort(name, 115200)
-                {
-                    // docs/02 §1: DTR/RTS held off BEFORE Open(), or the C3 may reset.
-                    DtrEnable = false,
-                    RtsEnable = false,
-                    Handshake = Handshake.None,
-                    ReadTimeout = HelloTimeoutMs,
-                    WriteTimeout = 1000,
-                    ReadBufferSize = 65536,
-                    WriteBufferSize = 65536,
-                };
                 step("open");
-                p.Open();
+                p = WineHost.IsWine ? (ISerialIo)new WineSerialIo(name) : new DotNetSerialIo(name, HelloTimeoutMs);
                 step("opened, purge");
                 p.DiscardInBuffer();
                 _port = p;
@@ -317,7 +310,7 @@ namespace SigLink
                 Log.Info("transport: " + name + ": " + e.GetType().Name + " " + e.Message);
             }
             _port = null;
-            try { p?.Close(); } catch { }
+            try { p?.Dispose(); } catch { }
             return false;
         }
 
@@ -357,7 +350,7 @@ namespace SigLink
             var p = _port;
             _port = null;
             if (p == null) return;
-            try { p.Close(); } catch { }
+            try { p.Dispose(); } catch { }
         }
 
         // ── L2 ops (worker thread only) ────────────────────────────────────
@@ -470,7 +463,7 @@ namespace SigLink
             var frame = LinkProto.Encode(seq, cmd, payload);
             try
             {
-                port.Write(frame, 0, frame.Length);
+                port.Write(frame);
                 var deadline = Environment.TickCount + timeoutMs;
                 for (;;)
                 {
@@ -485,11 +478,7 @@ namespace SigLink
                     }
                     int left = deadline - Environment.TickCount;
                     if (left <= 0) return LinkStatus.LinkTimeout;
-                    port.ReadTimeout = left;
-                    int n;
-                    try { n = port.Read(_rx, 0, _rx.Length); }
-                    catch (TimeoutException) { return LinkStatus.LinkTimeout; }
-                    _parser.Feed(_rx, 0, n);
+                    _parser.Feed(_rx, 0, port.Read(_rx, left));
                 }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
