@@ -1,72 +1,84 @@
 ---
 title: SigLink on Wine
-description: "Running SigmaStudio and the SigLink plugin under Wine on Linux or macOS: requirements, installing the plugin into the prefix, and what to try and report. Untested on hardware."
+description: "Running SigmaStudio and the SigLink plugin under Wine on macOS or Linux: install steps, how to check the connection, troubleshooting, and what to report."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-<Aside type="caution" title="Untested on hardware">
-Wine support is **untested on hardware**: the plugin change has only been built and has never run. This page is a guide for trying it, not a promise that it works.
+<Aside type="caution" title="Partly tested">
+Wine support is **partly tested**: on macOS (Homebrew Wine 11.0, ESP32-C3 board) the plugin finds the board and talks to it by itself. Full use inside SigmaStudio and Linux are not confirmed yet.
 
-**Needs the next SigLink release:** the Wine COM-port probing and its log line exist only in a plugin newer than 0.3.0. The current download (v0.4.0, plugin 0.3.0) does **not** include them yet.
+**Needs the next SigLink release:** Wine support exists only in a plugin newer than 0.3.0. The current download (v0.4.0, plugin 0.3.0) does **not** include it yet.
 </Aside>
 
-This page is for anyone who wants to use SigmaStudio and SigLink on Linux or macOS through Wine. SigmaStudio's own TCP/IP channel (TCPIP1701) is buggy and is not used or recommended; under Wine, use the SigLink COM channel.
+This page is for anyone who wants to use SigmaStudio and SigLink on macOS or Linux through Wine. SigmaStudio's own TCP/IP channel (TCPIP1701) is buggy and is not used or recommended; under Wine, use the SigLink channel.
 
-## What the plugin does under Wine
+## How it works
 
-- The plugin detects that it is running under Wine (and whether the host is Linux or macOS). On real Windows, or if detection fails, it reports "not Wine".
-- Under Wine there is no USB device information to find the SigLink port, so the plugin sends HELLO to every COM port on the system, backing off on ports that don't answer.
-- The log gets one line saying so: `transport: Wine <ver> on <host>, probing every COM port`.
+- The plugin detects that it is running under Wine and finds the board directly in the host's device list: `/dev/cu.usbmodem*` on macOS, `/dev/ttyACM*` on Linux.
+- You do **not** map a COM port, edit the Wine registry or install a driver. macOS and Linux already have the USB driver the board needs.
+- Moving the board to another USB port is fine: the plugin finds it again.
+- Only one program can use the board at a time. Close SigmaStudio before opening a serial terminal or flashing tool on the board, and the other way round.
 
 ## Requirements
 
-From the WineHQ AppDB entry for SigmaStudio (Silver rating, tested on Ubuntu 22.04 with Wine 7.x staging; macOS was not tested there):
+- **Wine**, a current stable release (tested with Wine 11.0). Install it by following WineHQ's guide: [Download Wine](https://gitlab.winehq.org/wine/wine/-/wikis/Download) (Linux packages); for macOS see [Wine on macOS](https://gitlab.winehq.org/wine/wine/-/wikis/MacOS). CrossOver also works as a base.
+- **winetricks**: see [Winetricks](https://github.com/Winetricks/winetricks).
+- **The SigLink firmware on the board.** Run `install.bat -FirmwareOnly` once on a Windows PC to flash it (it skips the plugin install).
+- **Linux only:** your user must be in the `dialout` group: `sudo usermod -aG dialout $USER`, then log out and back in. macOS needs nothing here.
 
-- Use a **64-bit prefix**. The installer fails in a 32-bit one.
-- Install `winetricks dotnet472`. The built-in wine-mono crashes after the splash screen.
-- Install `winetricks gdiplus`. Without it, SigmaStudio crashes on the first button or menu click.
-- Selecting a theme throws harmless errors on Wine 7.0; newer versions are fine.
+## Install
 
-### macOS notes
+1. **Prepare a prefix for SigmaStudio.** It must be **64-bit** (Wine's default); the SigmaStudio installer fails in a 32-bit one. Then add .NET 4.7.2 and GDI+, as the [WineHQ AppDB entry for SigmaStudio](https://appdb.winehq.org/objectManager.php?sClass=version&iId=40886) says:
 
-- The Wine build needs to run 32-bit .NET apps. Candidates: Homebrew `wine-stable` (the WineHQ build, needs Rosetta 2 on Apple Silicon) or CrossOver.
-- Map the ESP32 to a COM port. Use the **`/dev/cu.usbmodem*`** device, not `tty.*`: opening a `tty.*` device blocks until carrier detect is asserted.
-  - Check whether Wine already mapped it: `ls -l "$WINEPREFIX/dosdevices"`.
-  - If not, map it by hand: `ln -s /dev/cu.usbmodem1101 "$WINEPREFIX/dosdevices/com5"`.
-  - Or set it in the registry: `HKLM\Software\Wine\Ports` → `"COM5"="/dev/cu.usbmodem1101"`.
-- On Linux, Wine maps `/dev/ttyACM*` automatically. Your user must be in the `dialout` group.
+   ```
+   winetricks -q dotnet472 gdiplus
+   ```
 
-## Installing the plugin into the prefix
+   This takes a while (30 minutes or more): it downloads and installs several .NET versions in turn. Without `dotnet472` SigmaStudio crashes after the splash screen; without `gdiplus` it crashes on the first button or menu click.
+2. **Install SigmaStudio 4.7.** Download the installer from Analog Devices, [adi_sigmastudio-rel4.7-x64.exe](https://www.analog.com/media/en/dsp-hardware-software/software-modules/adi_sigmastudio-rel4.7-x64.exe), and run it with `wine adi_sigmastudio-rel4.7-x64.exe`.
+3. **Install the plugin.**
+   - Start SigmaStudio once so that `addins.xml` exists, then **close SigmaStudio** (it rewrites the file when it exits).
+   - Copy `SigLink.dll` into `<prefix>/drive_c/SigLink/`.
+   - Add this line to `<prefix>/drive_c/users/<user>/AppData/Roaming/Analog Devices/SigmaStudio 4.7/addins.xml`, the same entry `install.bat` adds on Windows:
 
-Do the same as `install.bat` does on Windows: add an entry to
+     ```xml
+     <addin name="SigLink.dll" path="C:\SigLink" Enabled="True" />
+     ```
+4. Plug in the board and start SigmaStudio. The SigLink block connects by itself and shows "SigLink fw X.Y (…)".
 
-`<prefix>/drive_c/users/<user>/AppData/Roaming/Analog Devices/SigmaStudio 4.7/addins.xml`
+The prefix is `~/.wine` unless you set `WINEPREFIX`.
 
-```xml
-<addin name="SigLink.dll" path="C:\SigLink" Enabled="True" />
+## Checking the log
+
+The plugin log is `<prefix>/drive_c/users/<user>/AppData/Local/SigLink/log.txt`. A good start looks like this:
+
+```
+transport: Wine 11.0 on Darwin 23.6.0, probing /dev/cu.usbmodem*, /dev/ttyACM*
+transport: host ports: /dev/cu.usbmodem14201
+probe /dev/cu.usbmodem14201: open
+probe /dev/cu.usbmodem14201: opened, purge
+probe /dev/cu.usbmodem14201: HELLO
+transport: connected SigLink fw 1.4 (/dev/cu.usbmodem14201) …
 ```
 
-and copy `SigLink.dll` into `<prefix>/drive_c/SigLink/`. A `Z:\...` path to the host filesystem also works.
+## Troubleshooting
 
-Notes:
+- **`host ports: none`**: the board is not seen. Check the cable, then `ls /dev/cu.usbmodem*` (macOS) or `ls /dev/ttyACM*` (Linux).
+- **`… IOException … open failed: Access denied`**: another program is holding the board, or (Linux) you are not in the `dialout` group yet.
+- **`no SigLink HELLO (LinkTimeout)`** on every try: the board does not answer. It may run other firmware, or be stuck in download mode; unplug it and plug it back in.
 
-- The ESP32 board still needs the SigLink firmware. Run `install.bat -FirmwareOnly` once on a Windows PC to flash the board (it skips the plugin install).
-- Start SigmaStudio once so that `addins.xml` exists, and **close SigmaStudio** before editing `addins.xml` (it rewrites the file when it exits).
+## What to report
 
-## What to try and what to report
+If you try it, these are the things we most want to know, especially on Linux:
 
-If you try it, these are the things we most want to know:
-
-1. Does SigmaStudio start, and does the SigLink block appear in the Hardware Configuration toolbox?
-2. Does the log show the Wine line above, and does the block connect ("SigLink fw X.Y (COMx)")?
-3. **ESP32-C3: does the chip reset when the port opens?** The host CDC driver raises DTR/RTS on open, before Wine applies `DtrEnable=false`, and the C3's USB-Serial-JTAG reset logic may see that. A reset shows as a delay or a failed first HELLO while the C3 re-enumerates. The ESP32-S2 emulates the reset in firmware and should not be affected.
-4. Unplug, then replug: does the block disconnect and reconnect?
-5. Link / Compile / Download, live sliders, Readback.
-6. EEPROM Write Program and Backup / Restore: the WP pin and /RESET go through the bridge, so they should behave the same as on Windows.
+1. Does the block connect, and what does the log show?
+2. Unplug, then replug: does the block disconnect and reconnect?
+3. Link / Compile / Download, live sliders, Readback.
+4. EEPROM Write Program and Backup / Restore.
 
 Please send results (including failures), with your Wine version, operating system and the plugin log, to [GitHub Issues](https://github.com/BeeDSP/SigLink/issues).
 
 ## For developers
 
-Technical details, including how to build the plugin on Linux, are in [docs/04-wine.md](https://github.com/BeeDSP/SigLink/blob/main/docs/04-wine.md) on GitHub.
+Technical details, including the Wine serial-port workarounds and how to build the plugin on Linux, are in [docs/04-wine.md](https://github.com/BeeDSP/SigLink/blob/main/docs/04-wine.md) on GitHub.

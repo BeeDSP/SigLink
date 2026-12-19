@@ -159,3 +159,106 @@ Good to know:
 Still to verify on Linux (only macOS was tested): `/dev/ttyACM*` is found and opened
 through `\\?\unix\dev\`, no reset banner on open (§6 item 3), hot-plug, `dialout`
 permission error text, and SigmaStudio itself.
+
+## 8. Install walkthrough as done on real machines
+
+The exact steps used on the two test machines, kept so the user guide (site wiki) can be
+written from them. Both use Wine 11.0. Status 2026-12-19: on Linux, install done and the block connects to the C3.
+
+### Linux: Ubuntu 22.04, WineHQ `winehq-stable` 11.0
+
+1. Wine from WineHQ. Ubuntu 22.04's own `wine` is 6.0.3, older than the 7.x AppDB tested.
+   Needs `sudo` in a real terminal (it asks for a password):
+
+   ```bash
+   sudo dpkg --add-architecture i386
+   sudo mkdir -pm755 /etc/apt/keyrings
+   sudo wget -O /etc/apt/keyrings/winehq-archive.key https://dl.winehq.org/wine-builds/winehq.key
+   sudo wget -NP /etc/apt/sources.list.d/ https://dl.winehq.org/wine-builds/ubuntu/dists/jammy/winehq-jammy.sources
+   sudo apt update
+   sudo apt install -y --install-recommends winehq-stable cabextract
+   ```
+
+   `cabextract` is needed by winetricks for the .NET installers. Other Ubuntu/Debian
+   releases: replace `jammy` with the release codename.
+2. Current winetricks, no root needed. The distro package is years old and its .NET
+   download URLs may be stale:
+
+   ```bash
+   mkdir -p ~/.local/bin
+   curl -fsSL -o ~/.local/bin/winetricks https://raw.githubusercontent.com/Winetricks/winetricks/master/src/winetricks
+   chmod +x ~/.local/bin/winetricks
+   ```
+3. A separate 64-bit prefix. `WINEDLLOVERRIDES` skips the wine-mono and Gecko install
+   prompts; dotnet472 removes wine-mono anyway.
+
+   ```bash
+   export WINEPREFIX=~/.wine-sigma
+   WINEARCH=win64 WINEDLLOVERRIDES="mscoree,mshtml=" wineboot -i
+   ```
+
+   On Linux Wine maps every `/dev/ttyS*`, `/dev/ttyUSB*` and `/dev/ttyACM*` to a COM port
+   in `dosdevices/` by itself (com33 and up here). The plugin does not need those.
+4. .NET 4.7.2 and GDI+:
+
+   ```bash
+   winetricks -q dotnet472 gdiplus
+   ```
+
+   **Slow: plan on 30 minutes or more.** dotnet472 installs .NET 4.5, 4.6, 4.6.1, 4.6.2
+   and 4.7.2 in turn, removing wine-mono before each. The five installers are about 330 MB
+   from download.microsoft.com (about 250 KB/s here); the prefix grows to about 1.5 GB
+   before 4.7.2. `-q` runs it unattended; without it, each .NET installer shows its own
+   wizard.
+   Measured on this host: the .NET chain took about 50 minutes. `gdiplus` then downloads
+   the whole Windows 7 SP1 package (`windows6.1-kb976932-x64`, about 900 MB) only to
+   extract `gdiplus.dll`; at ~7 MB/s that is about 10 more minutes. Free disk needed:
+   about 3 GB (prefix plus `~/.cache/winetricks`).
+5. SigmaStudio 4.7 from the official installer `adi_sigmastudio-rel4.7-x64.exe` (48.5 MB,
+   2022-04-19, SHA-256 `4339e886e5b6dab1774df85d9b3939f49e432ef6619fe35f7d480a0fa0208032`).
+   analog.com (Akamai) drops plain `curl` downloads; a browser, or `wget` with a browser
+   User-Agent, works. Run it with `wine adi_sigmastudio-rel4.7-x64.exe`. InstallShield
+   first installs its prerequisite, Microsoft Visual C++ 2015 Redistributable (x86), then
+   the wizard: license, destination `C:\Program Files\Analog Devices\SigmaStudio 4.7\`,
+   Install. About 2 minutes, no errors.
+6. First start: `wine "C:\Program Files\Analog Devices\SigmaStudio 4.7\SStudio.exe"`
+   (run from that folder). It shows a "what's new" window and creates
+   `users/<user>/AppData/Roaming/Analog Devices/SigmaStudio 4.7/addins.xml`. Close it, copy
+   `SigLink.dll` to `C:\SigLink\`, append the `<addin name="SigLink.dll" path="C:\SigLink"
+   Enabled="True" />` line, start again. Result 2026-12-19: the toolbox lists "SigLink
+   (ESP32-C3 USB)" under Communication Channels, the block drops onto Hardware
+   Configuration, and the log shows `transport: Wine 11.0 on Linux 6.8.0-138-generic,
+   probing ...` then `host ports: none` (no board was attached at that moment).
+   With the C3 plugged in (`/dev/ttyACM3`), dragging the block in gives, within 25 ms:
+
+   ```
+   transport: host ports: /dev/ttyACM3
+   probe /dev/ttyACM3: open
+   probe /dev/ttyACM3: opened, purge
+   probe /dev/ttyACM3: HELLO
+   transport: connected SigLink fw 1.3 (/dev/ttyACM3) max_payload=8192 caps=0x0003
+   ```
+
+   The block shows "SigLink fw 1.3 (/dev/ttyACM3)". The kernel log shows no USB
+   disconnect/re-enumeration of the C3 at that moment, so opening the port did not reset
+   the chip (opening it with plain pyserial on Linux did: ROM banner `rst:0x15`).
+   Not yet tried on Linux: hot-plug, the `dialout` error text, Link/Compile/Download,
+   EEPROM.
+
+   Headless test host only: SigmaStudio ran on Xvfb with Wine's virtual desktop
+   (`HKCU\Software\Wine\Explorer` `Desktop=Default`, `...\Explorer\Desktops`
+   `Default=1600x1000`), because without a window manager its windows have no title bars.
+   Wine ran inside `bwrap` with a private `/dev` holding only the ESP32 port, so the
+   plugin's `/dev/ttyACM*` probe could not touch other projects' serial devices.
+
+### macOS: Homebrew `wine-stable` 11.0 (Darwin 23.6)
+
+- The user's machine already had Wine and SigmaStudio set up (prefix `~/.wine`). Steps for
+  a fresh Mac are not recorded yet; expect the same as Linux steps 2 to 6 with:
+  - Wine: `brew install --cask wine-stable`. Apple Silicon also needs Rosetta 2
+    (`softwareupdate --install-rosetta`). winetricks: `brew install winetricks`.
+  - The cask did not put `wine` on `PATH` on this machine. The binaries are in
+    `/Applications/Wine Stable.app/Contents/Resources/wine/bin/` (`wine`, `wineserver`).
+  - No `dialout` step; `/dev/cu.usbmodem*` is world-readable and writable.
+- Pasting into zsh: `#` comments are not accepted on the command line, so user-facing
+  command blocks must not contain them.

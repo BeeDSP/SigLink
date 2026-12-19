@@ -11,7 +11,7 @@ const NEEDS_RELEASE = { '': /bản phát hành sau/, en: /next SigLink release/,
 const FIRMWARE = { '': /-FirmwareOnly/, en: /-FirmwareOnly/, th: /-FirmwareOnly/ };
 const CLOSE = { '': /đóng SigmaStudio/, en: /close SigmaStudio/, th: /ปิด SigmaStudio/ };
 
-const CAUTION = { '': /chưa được test trên phần cứng/, en: /untested on hardware/i, th: /ฮาร์ดแวร์/ };
+const CAUTION = { '': /mới test một phần/, en: /partly tested/i, th: /บางส่วน/ };
 
 for (const [lang, re] of Object.entries(CAUTION)) {
   const page = lang ? `${lang}/wiki/wine` : 'wiki/wine';
@@ -29,9 +29,11 @@ for (const [lang, re] of Object.entries(CAUTION)) {
     assert.match(text, FIRMWARE[lang], 'firmware note');
     assert.match(text, CLOSE[lang], 'close SigmaStudio before editing addins.xml');
     assert.ok(main.indexOf('<h2') > firstAside, 'aside precedes first heading');
-    for (const s of ['dotnet472', 'gdiplus', 'cu.usbmodem', 'HKLM\\Software\\Wine\\Ports', 'addins.xml'])
+    for (const s of ['dotnet472', 'gdiplus', 'cu.usbmodem', 'ttyACM', 'dialout', 'host ports:', 'addins.xml'])
       assert.ok(text.includes(s), `${page}: ${s}`);
-    for (const s of ['dotnet build', 'SigmaStudioDir']) assert.ok(!text.includes(s), `${page}: must not mention ${s}`);
+    // the plugin finds the board by itself now: no manual COM mapping, no build steps
+    for (const s of ['dotnet build', 'SigmaStudioDir', 'Wine\\Ports', 'dosdevices', 'wineserver -k'])
+      assert.ok(!text.includes(s), `${page}: must not mention ${s}`);
     assert.match(h, /<meta property="og:description" content="[^"]{20,}"/);
     assert.ok(h.includes('https://github.com/BeeDSP/SigLink/blob/main/docs/04-wine.md'));
     assertInternalLinksResolve(assert, page);
