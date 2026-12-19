@@ -489,7 +489,7 @@ try {
         Write-Host ''
         Say 'Done. Next: follow the guide from "Add ADAU1701 and SigLink": https://siglink.pages.dev/en/guide/sigmastudio/' 'White'
         Say 'In SigmaStudio: Hardware Configuration > Tree ToolBox > Communication Channels >' 'White'
-        Say '"SigLink (ESP32-C3 USB)" (the same channel for every board), then wire it to the ADAU1701 block.' 'White'
+        Say '"SigLink" (the same channel for every board), then wire it to the ADAU1701 block.' 'White'
     }
     exit 0
 } catch {

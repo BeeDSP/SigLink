@@ -22,7 +22,7 @@ namespace SigLink
     [PCprotocol(Protocol)]
     [Category("Channel")]
     [ToolboxBitmap(typeof(SigLinkChannel), "SigLink_16.ico")]
-    [Description("SigLink (ESP32-C3 USB)")]
+    [Description("SigLink")]
     [Serializable]
     public class SigLinkChannel : BaseChannel
     {

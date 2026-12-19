@@ -63,7 +63,7 @@ Logs go to UART0 (pins above, 115200). The USB port carries only L2 frames.
 4. Register in SigmaStudio (close SigmaStudio first): `pwsh plugin/install.ps1`.
    This adds `<addin name="SigLink.dll" path="…\plugin\SigLink\bin\x86\Debug" Enabled="True" />` to
    `%APPDATA%\Analog Devices\SigmaStudio 4.7\addins.xml`. `-Uninstall` removes it.
-5. In SigmaStudio → Hardware Configuration: drag **SigLink (ESP32-C3 USB)** from Tree ToolBox › Communication Channels, wire it to the ADAU1701 IC block. The block shows `SigLink fw 1.3 (COMx)` in green when the bridge is found.
+5. In SigmaStudio → Hardware Configuration: drag **SigLink** from Tree ToolBox › Communication Channels, wire it to the ADAU1701 IC block. The block shows `SigLink fw 1.3 (COMx)` in green when the bridge is found.
 
 Buttons on the block:
 

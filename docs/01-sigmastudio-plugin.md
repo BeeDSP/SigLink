@@ -80,7 +80,7 @@ The names `SigLink`, `SigLinkChannel`, `SigLinkDriver` are **placeholders**. The
 [PCprotocol("SigLink")]
 [Category("Channel")]
 [ToolboxBitmap(typeof(SigLinkChannel), "SigLink_16.ico")]
-[Description("SigLink (ESP32-C3 USB)")]
+[Description("SigLink")]                       // toolbox name, display only
 [Serializable]                                  // the channel is saved in the project file
 public class SigLinkChannel : BaseChannel { … }
 ```

@@ -12,7 +12,7 @@ export const fw = getRelease().boards[0].firmwareVersion;
 
 1. Open SigmaStudio and create a new project: **File** › **New Project** (<kbd>Ctrl</kbd>+<kbd>N</kbd>). The **Hardware Configuration** tab appears.
 2. In the **Tree ToolBox** on the left, open `Processors (ICs / DSPs)` and drag **ADAU1701** into the work area.
-3. Open `Communication Channels` and drag **SigLink (ESP32-C3 USB)** (at the end of the list) into the work area. The block name says **ESP32-C3**, but this block is shared by every SigLink board, including the ESP32-S2.
+3. Open `Communication Channels` and drag **SigLink** (at the end of the list) into the work area. The same block serves every SigLink board, ESP32-C3 and ESP32-S2.
 
 ![Tree ToolBox, Processors group with ADAU1701](/guide/toolbox-processors.png)
 
@@ -20,7 +20,7 @@ Processors (ICs / DSPs) › **ADAU1701**
 
 ![Tree ToolBox, Communication Channels group with SigLink](/guide/toolbox-channels.png)
 
-Communication Channels › **SigLink (ESP32-C3 USB)** at the end
+Communication Channels › **SigLink** at the end
 
 4. **Connect the two blocks:** drag the mouse from the **blue** dot on the right of the SigLink block to the **green** dot on the left of the ADAU1701 block.
 5. When the SigLink block shows the green text <code>SigLink fw {fw} (COM3)</code>, it is connected to the ESP32-C3 / ESP32-S2.
