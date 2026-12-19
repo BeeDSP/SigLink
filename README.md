@@ -83,7 +83,7 @@ Inside an ESP-IDF environment (it builds both firmwares), with the Release|x86 p
 
 ```
 python release/build_site.py [--plugin-dll path\to\SigLink.dll] [--skip-fw-build] [--packages-from DIR] [--skip-site]
-gh release create v<release> --repo BeeDSP/SigLink --title "SigLink <release>" --notes-file <notes.md> dist/release-assets/*.zip
+gh release create v<release> --repo BeeDSP/SigLink --title "SigLink <release>" --notes-file <notes.md> dist/release-assets/*
 cd site && npx wrangler pages deploy dist --project-name siglink --branch main    # https://siglink.pages.dev
 ```
 
@@ -104,11 +104,16 @@ Packages differ per board only in the firmware, `manifest.json` (chip, board, ve
 | In the zip | |
 |---|---|
 | `install.bat` | (1) installs/replaces the plugin: copies `SigLink.dll` to `%LOCALAPPDATA%\SigLink\plugin`, removes the downloaded-file mark (.NET won't load a marked DLL), registers it in `addins.xml` (replaces any existing `SigLink.dll` entry, backup `addins.xml.siglink-backup`); (2) finds the board by VID/PID, flashes the firmware with the bundled `esptool.exe` (S2: switches it to the ROM download mode and follows it to its new COM port, or asks for the 0+RST buttons on a blank board), waits for it, checks HELLO + ADAU1701 (0x34) + EEPROM (0x50). Options: `-PluginOnly`, `-FirmwareOnly`, `-Port COMx`, `-Force` |
+| `install.sh` | the same for macOS and Linux under Wine (`bash install.sh`): installs the plugin into the Wine prefix (`--prefix`, default `$WINEPREFIX`, then `~/.wine`), finds the board (VID 303a only), downloads the pinned esptool once (about 13 MB, SHA-256 checked, cached), flashes the firmware, then checks the version and the I2C wiring through `SigLinkCli.exe` under Wine. Options: `--plugin-only`, `--firmware-only`, `--port /dev/...`, `--force`, `--prefix DIR`, `--esptool PATH`, `--uninstall` |
+| `uninstall.sh` | removes the plugin under Wine (same as `install.sh --uninstall`; firmware untouched) |
 | `README.txt` | what is in the package, and the links to the online guide (English / Vietnamese / Thai) |
 | `uninstall.bat` | removes the plugin registration and DLL (firmware untouched) |
 | `plugin/`, `firmware/` | `SigLink.dll` (Release x86), merged firmware image for offset 0x0 |
+| `tools/siglinkcli/` | `SigLinkCli.exe` for the wiring check run by `install.sh` under Wine |
 | `tools/esptool/` | Espressif's standalone esptool (pinned version + SHA-256 in the build script, GPLv2 license and source link included): **no Python or ESP-IDF needed** |
 | `manifest.json`, `SHA256SUMS.txt` | chip, board, versions; payload check done by the setup |
+
+The Windows zip carries esptool for Windows only. `install.sh` fetches the esptool for the host from the release assets `esptool-<version>-<platform>` (platform `macos-arm64`, `macos-amd64`, `linux-amd64`, `linux-aarch64`; built by `build_site.py`, version and SHA-256 filled into the script), so these assets must be on the release too.
 
 User prerequisites: SigmaStudio 4.7 installed and started once; the board plugged in and wired. The setup runs on the Windows PowerShell 5.1 that ships with Windows.
 

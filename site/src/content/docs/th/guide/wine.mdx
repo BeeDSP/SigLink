@@ -6,9 +6,9 @@ description: "ใช้ SigmaStudio และ SigLink บน macOS หรือ 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 <Aside type="caution" title="ทดสอบแล้วบางส่วน">
-การรองรับ Wine **ทดสอบแล้วบางส่วน** บน Linux (Ubuntu 22.04, Wine 11.0) SigmaStudio 4.7 ติดตั้งได้ด้วยตัวติดตั้งทางการ และบล็อก SigLink เชื่อมต่อกับ ESP32-C3 ได้ บน macOS (Wine 11.0 จาก Homebrew) ปลั๊กอินหาบอร์ดเจอและสื่อสารได้ ส่วนการใช้งานเต็มรูปแบบใน SigmaStudio ยังไม่ได้ยืนยัน
+การรองรับ Wine **ทดสอบแล้วบางส่วน** บน Linux (Ubuntu 22.04, Wine 11.0) SigmaStudio 4.7 ติดตั้งได้ด้วยตัวติดตั้งทางการ `install.sh` ติดตั้งปลั๊กอินและแฟลช ESP32-C3 ได้ และบล็อก SigLink เชื่อมต่อได้ บน macOS (Wine 11.0 จาก Homebrew) ทดสอบเฉพาะส่วนปลั๊กอิน: หาบอร์ดเจอและสื่อสารได้ ส่วน `install.sh` บน macOS ขั้นตอนแฟลช ESP32-S2 และการใช้งานเต็มรูปแบบใน SigmaStudio ยังไม่ได้ยืนยัน
 
-**ต้องรอ SigLink รุ่นถัดไป:** การรองรับ Wine มีเฉพาะในปลั๊กอินที่ใหม่กว่า 0.3.0 ไฟล์ดาวน์โหลดปัจจุบัน (v0.4.0, ปลั๊กอิน 0.3.0) **ยังไม่มี**ส่วนนี้
+**ต้องรอ SigLink รุ่นถัดไป:** การรองรับ Wine มีเฉพาะในปลั๊กอินที่ใหม่กว่า 0.3.0 และ `install.sh` มีเฉพาะในไฟล์ zip ของรุ่นนั้น ไฟล์ดาวน์โหลดปัจจุบัน (v0.4.0, ปลั๊กอิน 0.3.0) **ยังไม่มี**ส่วนเหล่านี้
 </Aside>
 
 SigmaStudio เป็นโปรแกรมสำหรับ Windows แต่รันบน macOS และ Linux ได้ผ่าน [Wine](https://www.winehq.org/) และปลั๊กอิน SigLink ก็เช่นกัน ช่อง TCP/IP ของ SigmaStudio เอง (TCPIP1701) มีบั๊กและ SigLink ไม่ใช้และไม่แนะนำ เมื่อรันบน Wine ให้ใช้ช่อง SigLink
@@ -35,7 +35,7 @@ SigmaStudio เป็นโปรแกรมสำหรับ Windows แต�
 </TabItem>
 </Tabs>
 
-- **เฟิร์มแวร์ SigLink บนบอร์ด** รัน `install.bat -FirmwareOnly` หนึ่งครั้งบนเครื่อง Windows เพื่อแฟลชบอร์ด (ข้ามขั้นตอนติดตั้งปลั๊กอิน)
+- **ต้องมีอินเทอร์เน็ตในการรันครั้งแรก** `install.sh` ดาวน์โหลด `esptool` ของ Espressif (ประมาณ 13 MB ตรวจด้วย SHA-256 และเก็บไว้ใช้ครั้งต่อไป) เพื่อแฟลชบอร์ด ไม่ต้องใช้ Python
 
 ## ติดตั้ง
 
@@ -47,17 +47,19 @@ SigmaStudio เป็นโปรแกรมสำหรับ Windows แต�
 
    ขั้นนี้ใช้เวลานาน (30 นาทีขึ้นไป): ดาวน์โหลดประมาณ 1.2 GB และติดตั้ง .NET หลายรุ่นตามลำดับ ถ้าไม่มี `dotnet472` SigmaStudio จะ crash หลังหน้า splash ถ้าไม่มี `gdiplus` จะ crash ตอนคลิกปุ่มหรือเมนูครั้งแรก
 2. **ติดตั้ง SigmaStudio 4.7** ดาวน์โหลดตัวติดตั้งจาก Analog Devices [adi_sigmastudio-rel4.7-x64.exe](https://www.analog.com/media/en/dsp-hardware-software/software-modules/adi_sigmastudio-rel4.7-x64.exe) แล้วรันด้วย `wine adi_sigmastudio-rel4.7-x64.exe` ตัวติดตั้งจะติดตั้ง Visual C++ 2015 runtime ก่อน แล้วติดตั้ง SigmaStudio ไว้ที่ `C:\Program Files\Analog Devices\SigmaStudio 4.7`
-3. **ติดตั้งปลั๊กอิน**
-   - เปิด SigmaStudio หนึ่งครั้งเพื่อให้มีไฟล์ `addins.xml` แล้ว **ปิด SigmaStudio** (โปรแกรมจะเขียนไฟล์นี้ทับตอนปิด)
-   - คัดลอก `SigLink.dll` ไปไว้ที่ `<prefix>/drive_c/SigLink/`
-   - เพิ่มบรรทัดนี้ใน `<prefix>/drive_c/users/<user>/AppData/Roaming/Analog Devices/SigmaStudio 4.7/addins.xml` ก่อน `</addins>` ซึ่งเป็นรายการเดียวกับที่ `install.bat` เพิ่มบน Windows:
+3. **ติดตั้งปลั๊กอินและแฟลชบอร์ด**
+   - เปิด SigmaStudio หนึ่งครั้งเพื่อให้มีรายการ add-in แล้ว **ปิด SigmaStudio** (โปรแกรมจะเขียนรายการนี้ทับตอนปิด)
+   - เสียบบอร์ด (สาย USB ที่ส่งข้อมูลได้ และต่อกับบอร์ด ADAU1701 แล้ว)
+   - ดาวน์โหลดไฟล์ zip ที่ตรงกับบอร์ดจาก[หน้าเตรียมอุปกรณ์](/th/guide/prepare/) แตกไฟล์ แล้วรันในโฟลเดอร์นั้น:
 
-     ```xml
-     <addin name="SigLink.dll" path="C:\SigLink" Enabled="True" />
      ```
-4. เสียบบอร์ดแล้วเปิด SigmaStudio ใน **Hardware Configuration** ลาก **SigLink** จาก **Communication Channels** ลงในหน้า บล็อกจะเชื่อมต่อเองและแสดง "SigLink fw X.Y (…)" จากนั้นทำต่อตามหน้า [SigmaStudio](/th/guide/sigmastudio/) (เพิ่ม ADAU1701 และต่อกับ SigLink) เหมือนบน Windows
+     bash install.sh
+     ```
 
-ถ้าไม่ได้ตั้ง `WINEPREFIX` ไว้ prefix คือ `~/.wine`
+     สคริปต์จะติดตั้งปลั๊กอินลงใน prefix หาบอร์ด แฟลชเฟิร์มแวร์ แล้วตรวจการเชื่อมต่อและสาย I2C (ADAU1701 และ EEPROM) การรันครั้งแรกจะดาวน์โหลด esptool ด้วย บอร์ดที่รันเฟิร์มแวร์ปัจจุบันอยู่แล้วจะไม่ถูกแฟลชซ้ำ เว้นแต่ใส่ `--force`
+   - ถ้าไม่ได้ตั้ง `WINEPREFIX` prefix คือ `~/.wine` ใช้ `bash install.sh --prefix <โฟลเดอร์>` สำหรับ prefix อื่น ตัวเลือกอื่น: `--plugin-only`, `--firmware-only`, `--port /dev/...` (เลือกพอร์ตอนุกรม), `--force` (แฟลชซ้ำ), `--esptool <ไฟล์>` (ใช้ esptool ของคุณเอง) `bash uninstall.sh` ถอนปลั๊กอิน เฟิร์มแวร์ยังอยู่บนบอร์ด
+   - ถ้าไม่ใช้สคริปต์ ติดตั้งเฉพาะปลั๊กอินได้โดยคัดลอก `SigLink.dll` เข้า prefix และเพิ่มบรรทัด `<addin>` ของมันใน `addins.xml` ของ SigmaStudio ดูส่วนสำหรับนักพัฒนาด้านล่าง
+4. เปิด SigmaStudio ใน **Hardware Configuration** ลาก **SigLink** จาก **Communication Channels** ลงในหน้า บล็อกจะเชื่อมต่อเองและแสดง "SigLink fw X.Y (…)" จากนั้นทำต่อตามหน้า [SigmaStudio](/th/guide/sigmastudio/) (เพิ่ม ADAU1701 และต่อกับ SigLink) เหมือนบน Windows
 
 ## ตรวจ log
 

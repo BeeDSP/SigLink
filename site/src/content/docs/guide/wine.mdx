@@ -6,9 +6,9 @@ description: "Dùng SigmaStudio và SigLink trên macOS hoặc Linux qua Wine: y
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 <Aside type="caution" title="Mới test một phần">
-Hỗ trợ Wine **mới test một phần**. Trên Linux (Ubuntu 22.04, Wine 11.0), SigmaStudio 4.7 cài được bằng bộ cài chính thức và block SigLink kết nối được với ESP32-C3. Trên macOS (Wine 11.0 cài qua Homebrew), plugin tìm thấy board và giao tiếp được; việc dùng đầy đủ trong SigmaStudio thì chưa được xác nhận.
+Hỗ trợ Wine **mới test một phần**. Trên Linux (Ubuntu 22.04, Wine 11.0), SigmaStudio 4.7 cài được bằng bộ cài chính thức, `install.sh` cài plugin và nạp firmware cho ESP32-C3, và block SigLink kết nối được. Trên macOS (Wine 11.0 cài qua Homebrew) mới test phần plugin: plugin tìm thấy board và giao tiếp được. `install.sh` trên macOS, các bước nạp firmware cho ESP32-S2 và việc dùng đầy đủ trong SigmaStudio thì chưa được xác nhận.
 
-**Yêu cầu bản phát hành sau:** hỗ trợ Wine chỉ có trong plugin mới hơn 0.3.0. Bản tải về hiện tại (v0.4.0, plugin 0.3.0) **chưa có** phần này; cần chờ bản SigLink tiếp theo.
+**Yêu cầu bản phát hành sau:** hỗ trợ Wine chỉ có trong plugin mới hơn 0.3.0, còn `install.sh` chỉ có trong file zip của bản đó. Bản tải về hiện tại (v0.4.0, plugin 0.3.0) **chưa có** các phần này; cần chờ bản SigLink tiếp theo.
 </Aside>
 
 SigmaStudio là phần mềm Windows, nhưng chạy được trên macOS và Linux qua [Wine](https://www.winehq.org/), và plugin SigLink cũng vậy. SigmaStudio có kênh TCP/IP riêng (TCPIP1701) nhưng nó còn lỗi nên SigLink **không** dùng và không khuyên dùng; khi chạy trên Wine, hãy dùng kênh SigLink.
@@ -35,7 +35,7 @@ SigmaStudio là phần mềm Windows, nhưng chạy được trên macOS và Lin
 </TabItem>
 </Tabs>
 
-- **Firmware SigLink trên board.** Chạy `install.bat -FirmwareOnly` một lần trên một máy Windows để nạp firmware (bỏ qua bước cài plugin).
+- **Có Internet ở lần chạy đầu.** `install.sh` tải `esptool` của Espressif (khoảng 13 MB, được kiểm tra bằng SHA-256 và giữ lại cho các lần sau) để nạp board. Không cần Python.
 
 ## Cài đặt
 
@@ -47,17 +47,19 @@ SigmaStudio là phần mềm Windows, nhưng chạy được trên macOS và Lin
 
    Bước này khá lâu (30 phút trở lên): nó tải khoảng 1,2 GB và cài lần lượt nhiều bản .NET. Thiếu `dotnet472`, SigmaStudio crash sau màn hình splash; thiếu `gdiplus`, nó crash ở lần bấm nút hoặc menu đầu tiên.
 2. **Cài SigmaStudio 4.7.** Tải bộ cài của Analog Devices, [adi_sigmastudio-rel4.7-x64.exe](https://www.analog.com/media/en/dsp-hardware-software/software-modules/adi_sigmastudio-rel4.7-x64.exe), rồi chạy bằng `wine adi_sigmastudio-rel4.7-x64.exe`. Bộ cài sẽ cài Visual C++ 2015 runtime trước, rồi cài SigmaStudio vào `C:\Program Files\Analog Devices\SigmaStudio 4.7`.
-3. **Cài plugin.**
-   - Khởi động SigmaStudio một lần để file `addins.xml` được tạo ra, rồi **đóng SigmaStudio** (nó ghi đè file này khi thoát).
-   - Chép `SigLink.dll` vào `<prefix>/drive_c/SigLink/`.
-   - Thêm dòng sau vào `<prefix>/drive_c/users/<user>/AppData/Roaming/Analog Devices/SigmaStudio 4.7/addins.xml`, trước `</addins>`. Đây là dòng mà `install.bat` thêm trên Windows:
+3. **Cài plugin và nạp board.**
+   - Khởi động SigmaStudio một lần để danh sách add-in được tạo ra, rồi **đóng SigmaStudio** (nó ghi đè danh sách này khi thoát).
+   - Cắm board (cáp USB có truyền dữ liệu, đã nối với board ADAU1701).
+   - Tải file zip đúng loại board từ [trang Chuẩn bị](/guide/prepare/), giải nén, rồi chạy trong thư mục đó:
 
-     ```xml
-     <addin name="SigLink.dll" path="C:\SigLink" Enabled="True" />
      ```
-4. Cắm board và mở SigmaStudio. Trong **Hardware Configuration**, kéo **SigLink** từ **Communication Channels** vào trang: block tự kết nối và hiện "SigLink fw X.Y (…)". Từ đây làm tiếp theo trang [SigmaStudio](/guide/sigmastudio/) (thêm ADAU1701 và nối với SigLink), giống như trên Windows.
+     bash install.sh
+     ```
 
-Prefix là `~/.wine` nếu bạn không đặt `WINEPREFIX`.
+     Script cài plugin vào prefix, tìm board, nạp firmware, rồi kiểm tra kết nối và dây I2C (ADAU1701 và EEPROM). Lần chạy đầu còn tải esptool. Board đã chạy đúng firmware hiện tại thì được giữ nguyên, trừ khi bạn thêm `--force`.
+   - Prefix là `~/.wine` nếu bạn không đặt `WINEPREFIX`; dùng `bash install.sh --prefix <thư mục>` cho prefix khác. Các tuỳ chọn khác: `--plugin-only`, `--firmware-only`, `--port /dev/...` (chọn cổng serial), `--force` (nạp lại), `--esptool <file>` (dùng esptool của bạn). `bash uninstall.sh` gỡ plugin; firmware vẫn nằm trên board.
+   - Nếu không dùng script, có thể chỉ cài plugin bằng cách chép `SigLink.dll` vào prefix và thêm dòng `<addin>` của nó vào `addins.xml` của SigmaStudio; xem phần dành cho nhà phát triển bên dưới.
+4. Mở SigmaStudio. Trong **Hardware Configuration**, kéo **SigLink** từ **Communication Channels** vào trang: block tự kết nối và hiện "SigLink fw X.Y (…)". Từ đây làm tiếp theo trang [SigmaStudio](/guide/sigmastudio/) (thêm ADAU1701 và nối với SigLink), giống như trên Windows.
 
 ## Xem log
 

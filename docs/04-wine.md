@@ -61,7 +61,27 @@ staging; macOS was not tested there.
 
 ## 4. Installing the plugin
 
-Do the same as `plugin/install.ps1`: add an entry to
+`install.sh` in the release zip does this and the rest (`bash install.sh`, options
+`--plugin-only`, `--firmware-only`, `--port`, `--force`, `--prefix`, `--esptool`,
+`--uninstall`; `uninstall.sh` is the same as `--uninstall`). What it does:
+
+1. Copies `SigLink.dll` to `<prefix>/drive_c/users/<user>/AppData/Local/SigLink/plugin/`
+   and replaces any SigLink `<addin>` line of `addins.xml` with one that points there
+   (backup `addins.xml.siglink-backup`). SigmaStudio must have been started once, and must
+   be closed.
+2. Finds the board by USB IDs, VID 303a only (so no other serial device is touched):
+   Linux reads `/sys/bus/usb/devices/*/idVendor`, `idProduct` and the `tty*` below each;
+   macOS reads `ioreg` (classes `IOUSBHostDevice` / `IOUSBDevice`) for the `/dev/cu.*`
+   path. 303a:1001 is the bridge, 303a:0002 an ESP32-S2 in ROM download mode.
+3. Gets esptool: the host's binary from the release assets
+   `esptool-v4.14.0-<platform>` (platform `macos-arm64`, `macos-amd64`, `linux-amd64`,
+   `linux-aarch64`; built by `release/build_site.py`, which also writes the version and
+   the SHA-256 values into the script). It downloads once (about 13 MB), checks the
+   SHA-256 and caches it under the user's cache directory. `--esptool PATH` skips this.
+4. Flashes, waits for the board and runs `SigLinkCli.exe` under Wine (from `tools/siglinkcli/`
+   in the zip) to check the version and the I2C wiring (ADAU1701 0x34, EEPROM 0x50).
+
+Manual equivalent, as `plugin/install.ps1` does it: add an entry to
 `<prefix>/drive_c/users/<user>/AppData/Roaming/Analog Devices/SigmaStudio 4.7/addins.xml`:
 
 ```xml
@@ -127,7 +147,8 @@ when pasted interactively.
 2. **Prefix for SigmaStudio** (§3): 64-bit, then `winetricks dotnet472 gdiplus`, then run
    the SigmaStudio 4.7 installer with `wine`.
 3. **Plugin** (§4): copy `SigLink.dll` into `<prefix>/drive_c/SigLink/` and add the
-   `<addin .../>` line to `addins.xml`. There is no macOS/Linux install script yet.
+   `<addin .../>` line to `addins.xml`, or just run `bash install.sh` from the release
+   zip (§4), which also flashes the board.
 4. **Linux only:** `sudo usermod -aG dialout $USER`, then log out and back in. macOS needs
    nothing: `/dev/cu.usbmodem*` is `crw-rw-rw-`.
 5. Plug in the board and start SigmaStudio. The SigLink block connects by itself.
@@ -156,9 +177,8 @@ Good to know:
   and `SigLinkCli.exe.config`, run `wine SigLinkCli.exe info` (prints
   `connected: SigLink fw X.Y (...)`) or `wine SigLinkCli.exe bench`.
 
-Still to verify on Linux (only macOS was tested): `/dev/ttyACM*` is found and opened
-through `\\?\unix\dev\`, no reset banner on open (§6 item 3), hot-plug, `dialout`
-permission error text, and SigmaStudio itself.
+Still to verify: hot-plug, the `dialout` permission error text on Linux, and on macOS
+everything beyond the plugin (including `install.sh`, see §8).
 
 ## 8. Install walkthrough as done on real machines
 
@@ -248,8 +268,36 @@ written from them. Both use Wine 11.0. Status 2026-12-19: on Linux, install done
    Headless test host only: SigmaStudio ran on Xvfb with Wine's virtual desktop
    (`HKCU\Software\Wine\Explorer` `Desktop=Default`, `...\Explorer\Desktops`
    `Default=1600x1000`), because without a window manager its windows have no title bars.
-   Wine ran inside `bwrap` with a private `/dev` holding only the ESP32 port, so the
-   plugin's `/dev/ttyACM*` probe could not touch other projects' serial devices.
+   Wine ran through a wrapper that exposes only the board's `/dev` node; that is a
+   test-host detail, not part of the product.
+
+### Linux: `install.sh` run (2026-12-19)
+
+Host as above (Ubuntu 22.04, WineHQ 11.0, prefix with `dotnet472` + `gdiplus` and
+SigmaStudio 4.7), package built by `build_site.py` for the ESP32-C3, board ESP32-C3
+SuperMini (303a:1001) on `/dev/ttyACM3`, firmware 1.3 on it before. The esptool binary was
+given with `--esptool` (the release assets are not published yet), stdin closed.
+
+Run 1, `bash install.sh --prefix <prefix> --esptool <file>`:
+
+- Plugin copied to `drive_c/users/<user>/AppData/Local/SigLink/plugin`; the old manual
+  entry `C:\SigLink` in `addins.xml` was replaced by the new path (only that line changed).
+- Board found on `/dev/ttyACM3`; "currently running SigLink fw 1.3"; esptool
+  `write_flash` of 281184 bytes in 0.8 s, hash verified.
+- "bridge answers: SigLink fw 1.4 on /dev/ttyACM3 (caps 0x0003)", ADAU1701 answers at
+  0x34, EEPROM at 0x50. Whole run about 6 s, exit 0.
+
+Run 2, answering `n` to the prompt: `addins.xml` byte-identical (same SHA-256); "already runs
+fw 1.4. Flash it again anyway? [y/N]" then "firmware already up to date", wiring check OK,
+exit 0.
+
+SigmaStudio under Wine (Xvfb): dragging the SigLink block shows "SigLink fw 1.4
+(/dev/ttyACM3)".
+
+Not tested yet: `install.sh` on macOS, the ESP32-S2 download-mode switch (needs an S2
+board), and the first-run esptool download from GitHub (assets not published; `--esptool`
+was used). Cosmetic: with piped stdin the `[y/N]` prompt and the next line print on one
+line (no echoed newline).
 
 ### macOS: Homebrew `wine-stable` 11.0 (Darwin 23.6)
 

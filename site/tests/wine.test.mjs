@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { html, plain, exists, assertInternalLinksResolve } from './helpers.mjs';
 
 const NEEDS_RELEASE = { '': /bản phát hành sau/, en: /next SigLink release/, th: /รุ่นถัดไป/ };
-const FIRMWARE = { '': /-FirmwareOnly/, en: /-FirmwareOnly/, th: /-FirmwareOnly/ };
+const FIRMWARE = { '': /--firmware-only/, en: /--firmware-only/, th: /--firmware-only/ };
 const CLOSE = { '': /đóng SigmaStudio/, en: /close SigmaStudio/, th: /ปิด SigmaStudio/ };
 
 const CAUTION = { '': /mới test một phần/, en: /partly tested/i, th: /บางส่วน/ };
@@ -26,11 +26,17 @@ for (const [lang, re] of Object.entries(CAUTION)) {
     assert.match(asideText, re);
     assert.match(asideText, NEEDS_RELEASE[lang], 'version requirement in the aside');
     assert.match(asideText, /0\.3\.0/);
+    assert.match(asideText, /install\.sh/, 'aside names install.sh');
     assert.match(text, FIRMWARE[lang], 'firmware note');
     assert.match(text, CLOSE[lang], 'close SigmaStudio before editing addins.xml');
     assert.ok(main.indexOf('<h2') > firstAside, 'aside precedes first heading');
     for (const s of ['dotnet472', 'gdiplus', 'cu.usbmodem', 'ttyACM', 'dialout', 'host ports:', 'addins.xml'])
       assert.ok(text.includes(s), `${page}: ${s}`);
+    // one command installs plugin + firmware; no manual addins.xml path or install.bat on Wine
+    assert.ok(text.includes('bash install.sh'), `${page}: bash install.sh`);
+    assert.ok(text.includes('--plugin-only') && text.includes('--port'), `${page}: options`);
+    for (const s of ['install.bat -FirmwareOnly', 'AppData/Roaming/Analog Devices/SigmaStudio 4.7/addins.xml', 'drive_c/SigLink/'])
+      assert.ok(!text.includes(s), `${page}: must not mention ${s}`);
     // the plugin finds the board by itself now: no manual COM mapping, no build steps
     for (const s of ['dotnet build', 'SigmaStudioDir', 'Wine\\Ports', 'dosdevices', 'wineserver -k'])
       assert.ok(!text.includes(s), `${page}: must not mention ${s}`);
