@@ -14,9 +14,12 @@ channel only.
 - `SerialLinkTransport.FindCandidatePorts()` skips the WMI VID/PID query under Wine.
   Wine's WMI has no USB PnP tree, so the query would return nothing instead of failing.
   Instead it lists the host's USB CDC devices, `/dev/cu.usbmodem*` (macOS) and
-  `/dev/ttyACM*` (Linux), through Wine's `\\?\unix\dev\...` namespace, and sends HELLO to
-  each, using the usual back-off for ports that don't answer (docs/02 §7). No COM port has
-  to be mapped in the prefix.
+  `/dev/ttyACM*` (Linux), and sends HELLO to each, using the usual back-off for ports that
+  don't answer (docs/02 §7). No COM port has to be mapped in the prefix.
+- The list comes from the host's `/bin/sh` (`ls -d ...` into a temp file), started with
+  `CreateProcessW("\\?\unix\bin\sh")`; listing `/dev` through Wine can crash wineserver
+  on macOS (§9). Each port is then opened as `\\?\unix\dev\...`. The list runs once per
+  second while not connected; once connected, only `GetFileAttributes` checks the name.
 - The port is driven by `WineSerialIo` (plain Win32 calls), not `System.IO.Ports`; §5 says
   why. On Windows nothing changes.
 - The log shows `transport: Wine <ver> on <host>, probing /dev/cu.usbmodem*, /dev/ttyACM*`,
@@ -113,8 +116,10 @@ the board:
    reset (`rst:0x15 (USB_UART_CHIP_RESET)` in the ROM banner). `WineSerialIo` sends
    `CLRRTS` before `SetCommState`, so the lines go (1,1) → (DTR 1, RTS 0) → (0,0).
    `SerialPort.Open()` gives no way to do that.
-3. **`GetFileAttributes` fails on a tty** (`ERROR_INVALID_PARAMETER`), which would make
-   the 0.5 s port-presence check drop the link. `FindFirstFile` on the exact name works.
+3. **`GetFileAttributes` fails on a tty** (`ERROR_INVALID_PARAMETER`). The 0.5 s
+   port-presence check therefore counts only `ERROR_FILE_NOT_FOUND` / `ERROR_PATH_NOT_FOUND`
+   as "gone". `FindFirstFile` would work on Linux but opens `/dev`, which can crash
+   wineserver on macOS (§9).
 
 Measured with `SigLinkCli` on the C3 (fw 1.3): connect ~10 ms after open, no reset banner
 on reopen, HELLO round trip 1.8 ms, READ 5120 B program RAM in 130 ms, WRITE 5120 B in
@@ -172,6 +177,8 @@ Good to know:
 - Troubleshooting from the log:
   - `host ports: none`: the board isn't seen. Check `ls /dev/cu.usbmodem*` (macOS) or
     `ls /dev/ttyACM*` (Linux) and the cable.
+  - `can't run \\?\unix\bin\sh` or `host port list timed out`: the plugin could not list
+    ports through the host shell (§9); report it with the log.
   - `...: IOException ... open failed: Access denied`: another program holds the port, or
     (Linux) the user isn't in `dialout`.
   - `no SigLink HELLO (LinkTimeout)`: the board answers nothing. It may run other firmware,
@@ -314,29 +321,34 @@ line (no echoed newline).
 - Pasting into zsh: `#` comments are not accepted on the command line, so user-facing
   command blocks must not contain them.
 
-## 9. Open issue: SigmaStudio hangs on macOS when the SigLink block is added (2026-12-23)
+## 9. Fixed: wineserver crash on macOS when the SigLink block is added (2026-12-23)
 
-Reported by the owner on a Mac under Wine; cause unknown, no log yet.
+Seen by the owner on a Mac under Wine 11.0 (macOS 14.8.1, Intel): opening a project with the
+SigLink block, or dragging the block in, froze SigmaStudio. The board made no difference.
 
-- Opening a project that contains the block appeared to hang. The same project without the block
-  opens normally, and dragging SigLink into it then hangs.
-- This Mac setup worked with plugin 0.4.0 on 2026-12-19 (§8), so find out what differs now:
-  board (C3 or S2, S2 under Wine was never tested), firmware, Wine or macOS version, another program
-  holding the port.
-- Not reproduced on Linux, Wine 11.0, same plugin 0.4.0, **no board attached**: inserting the block
-  works. Opening that 32-cell project takes 33 s in a fresh SigmaStudio with the UI frozen
-  meanwhile (23 s without the block, in an already running one), so slow loading alone can look like
-  a hang. Wait at least a minute before calling it one.
-- In the code, all port I/O (`HostPorts`, `Probe`, `IdleCheck`) runs on the transport's worker thread, and
-  status updates reach the UI through `BeginInvoke`. A board that doesn't answer should not freeze
-  the window by itself.
-- Unverified idea: a call into the serial device blocks inside `wineserver`, which would stall every
-  thread of every Wine process. Checking whether another Wine program also freezes tells.
+- Log: every run stopped after `transport: started`, before `Wine ... probing`, i.e. inside
+  `HostPorts()`. `SigLinkCli.exe info` hung the same way, with `wineserver crashed` from Wine.
+- A test exe calling only `FindFirstFileW("\\?\unix\dev\cu.*")` crashed wineserver too;
+  `FindFirstFileW` on an ordinary folder did not. `wineserver -f -d2` showed the last request:
+  `create_file(..., filename="/dev")` with `FILE_DIRECTORY_FILE`. lldb: `EXC_BAD_ACCESS` at
+  `0x1100085fa0`.
+- Cause, Wine `server/fd.c` `get_device()` (wine-11.0 line 1053, unchanged in master):
+  `unsigned int hash = dev % DEVICE_HASH_SIZE;`. On macOS `dev_t` is a signed 32-bit int, and
+  devfs (`/dev`) had `st_dev = 0xba7511d9` = -1166732839, so `dev % 7` = -6, the hash became
+  `0xfffffffa`, and `device_hash[hash]` read 0xfffffffa0 bytes past the table (fault address
+  minus that offset = `0x100086000`, the page-aligned table). `open_fd()` only calls
+  `get_inode()`/`get_device()` for regular files and directories, so opening a tty (a char
+  device) is safe; listing `/dev` is not. Linux has an unsigned 64-bit `dev_t` and is not hit.
+- Why it worked on 2026-12-19: probably devfs gets a different `st_dev` each boot, and the
+  crash needs the top bit set and `st_dev % 7 != 0`. Not verified; `stat -f %d /dev` after a
+  reboot tells.
+- Fix in the plugin (§1): the host's `/bin/sh` lists `/dev`, so Wine never opens the folder.
+  Wine runs a non-PE image with `fork_and_exec()` (`dlls/ntdll/unix/process.c`) as a plain
+  Unix process, double-forked, so no zombies, and returns no process handle; hence the temp
+  file. Measured on the crashing boot: 16-24 ms per listing, 20 of 20 correct, wineserver
+  stays up. `IsPresent()` uses `GetFileAttributes` (87 = present, 2 = gone, same on Linux).
+- Upstream: a one-line Wine fix would be `hash = (unsigned int)dev % DEVICE_HASH_SIZE;`
+  (the inode hash uses `ino`, which is unsigned). Not reported yet.
 
-To check, in this order:
-
-1. Same steps with the board unplugged. No hang then: the port path. Still hangs: block creation.
-2. While it hangs: last lines of `%LOCALAPPDATA%\SigLink\log.txt` (each probe step is logged before
-   it runs), CPU use of `SStudio.exe` and `wineserver`, `lsof /dev/cu.usbmodem*`, and `sample <pid>`
-   of both processes.
-3. `SigLinkCli.exe info` with SigmaStudio closed: does the port layer hang on its own?
+Still to test with a board on the crashing boot: the port is found, the block connects,
+unplug and replug reconnect.

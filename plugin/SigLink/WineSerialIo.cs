@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Ports;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
 namespace SigLink
@@ -18,12 +21,15 @@ namespace SigLink
     /// - Open() calls SetCommState, and Wine drops DTR before RTS. With RTS still high, the
     ///   C3 USB-Serial-JTAG takes DTR=0/RTS=1 as a chip reset. Dropping RTS first avoids it.
     /// Names are host devices ("/dev/cu.usbmodem14201", opened as \\?\unix\dev\...), so no
-    /// COM port has to be mapped in the Wine prefix; "COMx" works too.
+    /// COM port has to be mapped in the Wine prefix; "COMx" works too. /dev itself is never
+    /// opened through Wine (docs/04 §9).
     /// </summary>
     internal sealed class WineSerialIo : ISerialIo
     {
         /// <summary>USB CDC device names: macOS, Linux.</summary>
         private static readonly string[] HostPatterns = { "cu.usbmodem*", "ttyACM*" };
+        private const string HostShell = @"\\?\unix\bin\sh";
+        private const int ListTimeoutMs = 2000;
 
         private readonly SafeFileHandle _h;
         private int _readTimeoutMs = -1;
@@ -103,31 +109,101 @@ namespace SigLink
         internal static string Win32Path(string name) =>
             IsHostDevice(name) ? @"\\?\unix" + name.Replace('/', '\\') : @"\\.\" + name;
 
-        /// <summary>USB CDC devices on the host, e.g. /dev/cu.usbmodem14201. Listing /dev opens nothing.</summary>
+        /// <summary>
+        /// USB CDC devices on the host, e.g. /dev/cu.usbmodem14201, listed by the host's /bin/sh.
+        /// Opening /dev through Wine can crash wineserver on macOS (docs/04 §9). Wine runs a
+        /// non-PE image as a plain Unix process but hands back no process handle, so the list
+        /// comes back through a temp file. Empty on any failure (logged once).
+        /// </summary>
         public static List<string> HostPorts()
         {
-            var list = HostPatterns.SelectMany(p => FindInDev(p)).ToList();
+            var dosOut = Path.Combine(Path.GetTempPath(), "siglink-ports-" + Process.GetCurrentProcess().Id);
+            var unixOut = UnixPath(dosOut);
+            if (unixOut == null)
+            {
+                Log.Once("wine-list-path", "transport: no host path for " + dosOut + ", can't list ports");
+                return new List<string>();
+            }
+            TryDelete(dosOut);
+            var si = new StartupInfo { cb = Marshal.SizeOf(typeof(StartupInfo)) };
+            if (!CreateProcessW(HostShell, ListCommand(unixOut), IntPtr.Zero, IntPtr.Zero, false, 0,
+                                IntPtr.Zero, null, ref si, out var pi))
+            {
+                Log.Once("wine-list-spawn", "transport: can't run " + HostShell + ": " +
+                         new Win32Exception(Marshal.GetLastWin32Error()).Message);
+                return new List<string>();
+            }
+            if (pi.hThread != IntPtr.Zero) CloseHandle(pi.hThread);
+            if (pi.hProcess != IntPtr.Zero) CloseHandle(pi.hProcess);
+
+            var sw = Stopwatch.StartNew();
+            while (!File.Exists(dosOut))
+            {
+                if (sw.ElapsedMilliseconds > ListTimeoutMs)
+                {
+                    Log.Once("wine-list-timeout", "transport: host port list timed out (" + ListTimeoutMs + " ms)");
+                    return new List<string>();
+                }
+                Thread.Sleep(5);
+            }
+            string text;
+            try { text = File.ReadAllText(dosOut); }
+            catch (IOException) { return new List<string>(); }
+            finally { TryDelete(dosOut); }
+            return ParsePorts(text);
+        }
+
+        /// <summary>sh command line: list the patterns into unixOut, written whole (tmp + mv).</summary>
+        internal static string ListCommand(string unixOut) =>
+            "sh -c \"ls -d " + string.Join(" ", HostPatterns.Select(p => "/dev/" + p)) +
+            " > " + ShQuote(unixOut + ".tmp") + " 2>/dev/null; mv " + ShQuote(unixOut + ".tmp") +
+            " " + ShQuote(unixOut) + "\"";
+
+        internal static List<string> ParsePorts(string text)
+        {
+            var list = text.Split('\n').Select(l => l.Trim())
+                           .Where(l => l.StartsWith("/dev/", StringComparison.Ordinal))
+                           .Distinct().ToList();
             list.Sort(StringComparer.Ordinal);
             return list;
         }
 
-        // GetFileAttributes fails on a tty under Wine (ERROR_INVALID_PARAMETER); FindFirstFile works.
-        public static bool IsPresent(string name) =>
-            IsHostDevice(name)
-                ? FindInDev(name.Substring("/dev/".Length)).Any()
-                : SerialPort.GetPortNames().Contains(name, StringComparer.OrdinalIgnoreCase);
+        private static string ShQuote(string s) => "'" + s.Replace("'", @"'\''") + "'";
 
-        private static List<string> FindInDev(string pattern)
+        // Not FindFirstFile: it opens /dev (docs/04 §9). GetFileAttributes on a tty fails under
+        // Wine with ERROR_INVALID_PARAMETER; only "not found" means the device is gone.
+        public static bool IsPresent(string name)
         {
-            var list = new List<string>();
-            var f = FindFirstFileW(Win32Path("/dev/" + pattern), out var d);
-            if (f == InvalidHandle) return list;
+            if (!IsHostDevice(name))
+                return SerialPort.GetPortNames().Contains(name, StringComparer.OrdinalIgnoreCase);
+            var attrs = GetFileAttributesW(Win32Path(name));
+            return IsPresent(attrs, Marshal.GetLastWin32Error());
+        }
+
+        internal static bool IsPresent(uint attrs, int error) =>
+            attrs != InvalidAttributes || (error != ErrorFileNotFound && error != ErrorPathNotFound);
+
+        /// <summary>Host path of a Windows path (UTF-8 from Wine), or null.</summary>
+        private static string UnixPath(string dosPath)
+        {
+            var p = wine_get_unix_file_name(dosPath);
+            if (p == IntPtr.Zero) return null;
             try
             {
-                do list.Add("/dev/" + d.FileName); while (FindNextFileW(f, out d));
+                int n = 0;
+                while (Marshal.ReadByte(p, n) != 0) n++;
+                var bytes = new byte[n];
+                Marshal.Copy(p, bytes, 0, n);
+                return Encoding.UTF8.GetString(bytes);
             }
-            finally { FindClose(f); }
-            return list;
+            finally { HeapFree(GetProcessHeap(), 0, p); }
+        }
+
+        private static void TryDelete(string path)
+        {
+            try { File.Delete(path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         // ── Win32 ──────────────────────────────────────────────────────────
@@ -135,7 +211,8 @@ namespace SigLink
         private const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, OpenExisting = 3;
         private const uint SetRts = 3, ClrRts = 4, SetDtr = 5, ClrDtr = 6;
         private const uint PurgeRxAbort = 0x2, PurgeRxClear = 0x8;
-        private static readonly IntPtr InvalidHandle = new IntPtr(-1);
+        private const uint InvalidAttributes = 0xFFFFFFFF;
+        private const int ErrorFileNotFound = 2, ErrorPathNotFound = 3;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Dcb
@@ -154,13 +231,20 @@ namespace SigLink
         }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct FindData
+        private struct StartupInfo
         {
-            public uint Attributes;
-            public uint CreationLow, CreationHigh, AccessLow, AccessHigh, WriteLow, WriteHigh;
-            public uint SizeHigh, SizeLow, Reserved0, Reserved1;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string FileName;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string AlternateFileName;
+            public int cb;
+            public string lpReserved, lpDesktop, lpTitle;
+            public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+            public short wShowWindow, cbReserved2;
+            public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ProcessInformation
+        {
+            public IntPtr hProcess, hThread;
+            public int dwProcessId, dwThreadId;
         }
 
         [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -188,12 +272,23 @@ namespace SigLink
         private static extern bool WriteFile(SafeFileHandle h, byte[] buf, int count, out int written, IntPtr overlapped);
 
         [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern IntPtr FindFirstFileW(string pattern, out FindData data);
+        private static extern uint GetFileAttributesW(string name);
 
         [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern bool FindNextFileW(IntPtr h, out FindData data);
+        private static extern bool CreateProcessW(string app, string cmdLine, IntPtr processAttrs, IntPtr threadAttrs,
+            bool inherit, uint flags, IntPtr env, string dir, ref StartupInfo si, out ProcessInformation pi);
 
         [DllImport("kernel32")]
-        private static extern bool FindClose(IntPtr h);
+        private static extern bool CloseHandle(IntPtr h);
+
+        /// <summary>Wine-only export; the result is allocated on the process heap.</summary>
+        [DllImport("kernel32", CharSet = CharSet.Unicode)]
+        private static extern IntPtr wine_get_unix_file_name(string dosPath);
+
+        [DllImport("kernel32")]
+        private static extern IntPtr GetProcessHeap();
+
+        [DllImport("kernel32")]
+        private static extern bool HeapFree(IntPtr heap, uint flags, IntPtr mem);
     }
 }
