@@ -313,3 +313,30 @@ line (no echoed newline).
   - No `dialout` step; `/dev/cu.usbmodem*` is world-readable and writable.
 - Pasting into zsh: `#` comments are not accepted on the command line, so user-facing
   command blocks must not contain them.
+
+## 7. Open issue: SigmaStudio hangs on macOS when the SigLink block is added (2026-12-23)
+
+Reported by the owner on a Mac under Wine; cause unknown, no log yet.
+
+- Opening a project that contains the block appeared to hang. The same project without the block
+  opens normally, and dragging SigLink into it then hangs.
+- This Mac setup worked with plugin 0.4.0 on 2026-12-19 (§6), so find out what differs now:
+  board (C3 or S2, S2 under Wine was never tested), firmware, Wine or macOS version, another program
+  holding the port.
+- Not reproduced on Linux, Wine 11.0, same plugin 0.4.0, **no board attached**: inserting the block
+  works. Opening that 32-cell project takes 33 s in a fresh SigmaStudio with the UI frozen
+  meanwhile (23 s without the block, in an already running one), so slow loading alone can look like
+  a hang. Wait at least a minute before calling it one.
+- In the code, all port I/O (`HostPorts`, `Probe`, `IdleCheck`) runs on the transport's worker thread, and
+  status updates reach the UI through `BeginInvoke`. A board that doesn't answer should not freeze
+  the window by itself.
+- Unverified idea: a call into the serial device blocks inside `wineserver`, which would stall every
+  thread of every Wine process. Checking whether another Wine program also freezes tells.
+
+To check, in this order:
+
+1. Same steps with the board unplugged. No hang then: the port path. Still hangs: block creation.
+2. While it hangs: last lines of `%LOCALAPPDATA%\SigLink\log.txt` (each probe step is logged before
+   it runs), CPU use of `SStudio.exe` and `wineserver`, `lsof /dev/cu.usbmodem*`, and `sample <pid>`
+   of both processes.
+3. `SigLinkCli.exe info` with SigmaStudio closed: does the port layer hang on its own?
