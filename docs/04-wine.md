@@ -314,13 +314,13 @@ line (no echoed newline).
 - Pasting into zsh: `#` comments are not accepted on the command line, so user-facing
   command blocks must not contain them.
 
-## 7. Open issue: SigmaStudio hangs on macOS when the SigLink block is added (2026-12-23)
+## 9. Open issue: SigmaStudio hangs on macOS when the SigLink block is added (2026-12-23)
 
 Reported by the owner on a Mac under Wine; cause unknown, no log yet.
 
 - Opening a project that contains the block appeared to hang. The same project without the block
   opens normally, and dragging SigLink into it then hangs.
-- This Mac setup worked with plugin 0.4.0 on 2026-12-19 (§6), so find out what differs now:
+- This Mac setup worked with plugin 0.4.0 on 2026-12-19 (§8), so find out what differs now:
   board (C3 or S2, S2 under Wine was never tested), firmware, Wine or macOS version, another program
   holding the port.
 - Not reproduced on Linux, Wine 11.0, same plugin 0.4.0, **no board attached**: inserting the block
