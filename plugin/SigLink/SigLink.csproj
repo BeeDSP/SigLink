@@ -18,7 +18,7 @@
     <LangVersion>7.3</LangVersion>
     <Deterministic>true</Deterministic>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <Product>SigLink</Product>
     <Description>SigmaStudio channel plugin for the SigLink USB bridge (ESP32-C3 / ESP32-S2)</Description>
     <SigmaStudioDir Condition="'$(SigmaStudioDir)' == ''">C:\Program Files\Analog Devices\SigmaStudio 4.7</SigmaStudioDir>

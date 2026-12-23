@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { html, plain, exists, assertInternalLinksResolve } from './helpers.mjs';
 
-const NEEDS_RELEASE = { '': /SigLink 0\.5\.0 trở lên/, en: /SigLink 0\.5\.0 or newer/, th: /SigLink 0\.5\.0 ขึ้นไป/ };
+const NEEDS_RELEASE = { '': /SigLink 0\.5\.1 trở lên/, en: /SigLink 0\.5\.1 or newer/, th: /SigLink 0\.5\.1 ขึ้นไป/ };
 const FIRMWARE = { '': /--firmware-only/, en: /--firmware-only/, th: /--firmware-only/ };
 const CLOSE = { '': /đóng SigmaStudio/, en: /close SigmaStudio/, th: /ปิด SigmaStudio/ };
 
@@ -25,7 +25,7 @@ for (const [lang, re] of Object.entries(CAUTION)) {
     const asideText = plain(main.slice(firstAside, main.indexOf('</aside>', firstAside)));
     assert.match(asideText, re);
     assert.match(asideText, NEEDS_RELEASE[lang], 'version requirement in the aside');
-    assert.match(asideText, /plugin 0\.4\.0|ปลั๊กอิน 0\.4\.0/);
+    assert.match(asideText, /plugin 0\.4\.1|ปลั๊กอิน 0\.4\.1/);
     assert.match(asideText, /install\.sh/, 'aside names install.sh');
     assert.match(text, FIRMWARE[lang], 'firmware note');
     assert.match(text, CLOSE[lang], 'close SigmaStudio before editing addins.xml');

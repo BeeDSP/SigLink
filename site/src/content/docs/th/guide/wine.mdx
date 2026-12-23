@@ -5,8 +5,8 @@ description: "ใช้ SigmaStudio และ SigLink บน macOS หรือ 
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-<Aside type="caution" title="SigLink 0.5.0 ขึ้นไป">
-การรองรับ Wine ต้องใช้ **SigLink 0.5.0 ขึ้นไป** (ปลั๊กอิน 0.4.0) และ `install.sh` อยู่ในไฟล์ zip ของรุ่นนี้ ทดสอบแล้วบน Linux (Ubuntu 22.04, Wine 11.0) และ macOS บน Mac Intel (Wine 11.0) กับ ESP32-C3: `install.sh` ติดตั้งปลั๊กอินและแฟลชบอร์ดได้ และบล็อก SigLink เชื่อมต่อได้ ส่วน ESP32-S2 ผ่าน Wine **ยังไม่ได้ทดสอบ** Mac ที่ทดสอบเป็น Mac Intel ส่วน Mac Apple Silicon (M1/M2/…) **ยังไม่ได้ทดสอบ** Wine บน Apple Silicon รัน SigmaStudio ผ่าน Rosetta 2 จึงน่าจะใช้งานได้ หากคุณใช้ Mac รุ่น M โปรดลองและแจ้งผลกลับมา
+<Aside type="caution" title="SigLink 0.5.1 ขึ้นไป">
+การรองรับ Wine ต้องใช้ **SigLink 0.5.1 ขึ้นไป** (ปลั๊กอิน 0.4.1) และ `install.sh` อยู่ในไฟล์ zip ของรุ่นนี้ บน macOS รุ่น 0.5.0 อาจทำให้ SigmaStudio ค้างเมื่อเพิ่มบล็อก SigLink หรือเปิดโปรเจกต์ที่มีบล็อกนี้ ซึ่งรุ่น 0.5.1 แก้ไขแล้ว ทดสอบแล้วบน Linux (Ubuntu 22.04, Wine 11.0) และ macOS บน Mac Intel (Wine 11.0) กับ ESP32-C3: `install.sh` ติดตั้งปลั๊กอินและแฟลชบอร์ดได้ และบล็อก SigLink เชื่อมต่อได้ ส่วน ESP32-S2 ผ่าน Wine **ยังไม่ได้ทดสอบ** Mac ที่ทดสอบเป็น Mac Intel ส่วน Mac Apple Silicon (M1/M2/…) **ยังไม่ได้ทดสอบ** Wine บน Apple Silicon รัน SigmaStudio ผ่าน Rosetta 2 จึงน่าจะใช้งานได้ หากคุณใช้ Mac รุ่น M โปรดลองและแจ้งผลกลับมา
 </Aside>
 
 SigmaStudio เป็นโปรแกรมสำหรับ Windows แต่รันบน macOS และ Linux ได้ผ่าน [Wine](https://www.winehq.org/) และปลั๊กอิน SigLink ก็เช่นกัน ช่อง TCP/IP ของ SigmaStudio เอง (TCPIP1701) มีบั๊กและ SigLink ไม่ใช้และไม่แนะนำ เมื่อรันบน Wine ให้ใช้ช่อง SigLink

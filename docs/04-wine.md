@@ -2,7 +2,7 @@
 
 Status: **works on macOS (Intel Mac) and Linux** with an ESP32-C3 (Wine 11.0, tested 2026-12-19:
 `install.sh` installs the plugin and flashes the board, the SigLink block connects). Ships in
-SigLink 0.5.0 (plugin 0.4.0). ESP32-S2 under Wine and Apple Silicon Macs not tested yet. SigmaStudio's own TCP/IP
+SigLink 0.5.0 (plugin 0.4.0); macOS needs 0.5.1 (plugin 0.4.1), see §9. ESP32-S2 under Wine and Apple Silicon Macs not tested yet. SigmaStudio's own TCP/IP
 channel (TCPIP1701) is buggy and is not used; Wine support goes through the SigLink serial
 channel only.
 
@@ -321,7 +321,7 @@ line (no echoed newline).
 - Pasting into zsh: `#` comments are not accepted on the command line, so user-facing
   command blocks must not contain them.
 
-## 9. Fixed: wineserver crash on macOS when the SigLink block is added (2026-12-23)
+## 9. Fixed in SigLink 0.5.1: wineserver crash on macOS when the SigLink block is added (2026-12-23)
 
 Seen by the owner on a Mac under Wine 11.0 (macOS 14.8.1, Intel): opening a project with the
 SigLink block, or dragging the block in, froze SigmaStudio. The board made no difference.
