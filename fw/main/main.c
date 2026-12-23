@@ -16,7 +16,7 @@
 static const char *TAG = "siglink";
 
 #define FW_VER_MAJOR 1
-#define FW_VER_MINOR 4
+#define FW_VER_MINOR 5
 #define RESET_GPIO CONFIG_SIGLINK_ADAU_RESET_GPIO
 #define RESET_PULSE_MS 10
 

@@ -1,6 +1,43 @@
-# ESP32-S2 on Windows: "Cannot open COMx … device not functioning" (open issue)
+# ESP32-S2 on Windows: "Cannot open COMx … device not functioning"
 
-Status: **open, not reproduced here yet** (reported 2026-12-22). Nothing has been changed yet.
+Status: **cause confirmed, fixed in SigLink 0.5.2** (firmware 1.5, plugin 0.4.2; 2026-12-23).
+Reported 2026-12-22. The fix is covered by host tests only: **not run on an S2 or on Windows yet**.
+
+## Cause (confirmed on Windows 10 22H2 with an S2 Mini, fw 1.4)
+
+The main hypothesis below was right. After plug-in Windows leaves the port at RTS=1, DTR=0
+(`mode COMx`, `GetCommState`). .NET `SerialPort.Open()` with both lines disabled first writes DTR
+(still off), then drops RTS, so the firmware saw (DTR 0, RTS 1) → (0, 0), took it for a reset
+pulse and rebooted in the middle of `Open()`. After the reboot RTS is on again: every open fails.
+
+| Test on the user's PC | Result |
+|---|---|
+| USB product string | `SigLink ESP32-S2`: fw 1.4 was running |
+| .NET `Open()` 100 ms after enumeration, RTS left on | failed 5/5, board re-enumerated |
+| Same, DTR/RTS cleared first in one `SetCommState` | OK 5/5, then SigmaStudio downloads |
+| Win32 `CreateFile` with the lines untouched | stable, HELLO answered |
+
+The USB control transfers were not captured.
+
+## Fix
+
+- **Firmware 1.5** (`fw/main/reset_lines.h`, host test `fw/test/test_reset_lines.c`): RTS=1/DTR=0
+  followed by its release is a reset only if it was held 50-500 ms (every deliberate reset holds
+  it about 100 ms), and only if the host had set another state since the board was attached. The
+  time alone is not enough: a program that opens the port 50-500 ms after plug-in would still
+  have rebooted the board.
+- **Plugin 0.4.2** (`ComPortLines` in `SerialIo.cs`): clears DTR and RTS in one `SetCommState`
+  before `SerialPort.Open()`, so the plugin also works with boards still on fw 1.4.
+- **`siglink-setup.ps1`**: the same for the S2 through `mode COMx: dtr=off rts=off`, so a board on
+  fw 1.4 can be updated without the buttons. A bridge port that still cannot be opened (and is not
+  busy) now gives a warning and goes on to the "hold 0, press RST" path.
+
+To check on Windows with an S2: the block connects right after plug-in; unplug/replug reconnects;
+`install.bat -FirmwareOnly -Force` flashes a running board without buttons (from fw 1.4 and from
+1.5); `SigLinkCli monitor 10 2` still restarts the board; 20 opens in a row, no re-enumeration.
+UART log on GPIO39: `RTS released after N ms: port open, not a reset`.
+
+The rest of this file is the analysis as written before the cause was confirmed.
 
 ## Report
 
@@ -118,7 +155,7 @@ Workaround meanwhile: hold 0, press RST, release 0, then run `install.bat -Firmw
 board then shows as 303A:0002 and the script flashes it through the ROM port without opening
 the bridge port. This does not fix using the board from SigmaStudio if the hypothesis holds.
 
-## Script follow-up, independent of the root cause
+## Script follow-up, independent of the root cause (done in 0.5.2)
 
 In `Install-FirmwareS2`, a non-busy open failure on the bridge port should fall back to the
 manual "hold 0, press RST, release 0" path and wait for 303A:0002, instead of failing outright.

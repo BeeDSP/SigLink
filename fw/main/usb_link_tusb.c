@@ -5,7 +5,8 @@
 // string "SigLink ESP32-S2", serial = chip MAC, bcdDevice differs from the C3's.
 //
 // What the USJ hardware does on the C3 is emulated here in firmware (line_state_cb):
-//   - RTS=1 with DTR=0 holds the chip "in reset"; leaving that state restarts it,
+//   - RTS=1 with DTR=0 for about 100 ms, then released, restarts the chip (reset_lines.h: a
+//     host that only opens the port passes through the same states and must not restart it),
 //   - into the ROM download mode if DTR was set (IO0 low) before the reset, as in
 //     esptool's reset sequences; a plain RTS pulse (plugin test reboot) just restarts.
 // The ROM download mode then enumerates as a different device (303A:0002), i.e. a new COM
@@ -24,6 +25,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "reset_lines.h"
 #include "soc/rtc_cntl_reg.h"
 #include "tinyusb.h"
 #include "tinyusb_cdc_acm.h"
@@ -39,8 +41,7 @@ static const char *TAG = "usb";
 #define REBOOT_DETACH_MS 100        // let the host see the disconnect before the ROM re-enumerates
 
 static TaskHandle_t s_reader;       // the task blocked in usb_link_read()
-static bool s_in_reset;             // RTS=1, DTR=0 seen
-static bool s_io0_low;              // DTR=1, RTS=0 seen since the last idle state
+static reset_lines_t s_lines;       // DTR/RTS state; TinyUSB task only
 
 static void reboot_task(void *arg)
 {
@@ -57,22 +58,22 @@ static void reboot_task(void *arg)
 static void line_state_cb(int itf, cdcacm_event_t *event)
 {
     (void)itf;
-    bool dtr = event->line_state_changed_data.dtr;
-    bool rts = event->line_state_changed_data.rts;
-    if (dtr && !rts) {
-        s_io0_low = true;
+    int held_ms = 0;
+    reset_lines_action_t a = reset_lines_update(&s_lines, event->line_state_changed_data.dtr,
+                                                event->line_state_changed_data.rts,
+                                                esp_timer_get_time(), &held_ms);
+    if (a == RESET_LINES_RESTART || a == RESET_LINES_DOWNLOAD) {
+        xTaskCreate(reboot_task, "reboot", 3072, (void *)(uintptr_t)(a == RESET_LINES_DOWNLOAD), 20, NULL);
+    } else if (a == RESET_LINES_IGNORED) {
+        ESP_LOGI(TAG, "RTS released after %d ms: port open, not a reset", held_ms);
     }
-    if (rts && !dtr) {
-        s_in_reset = true;
-        return;
-    }
-    if (s_in_reset) {                                   // reset released
-        s_in_reset = false;
-        xTaskCreate(reboot_task, "reboot", 3072, (void *)(uintptr_t)s_io0_low, 20, NULL);
-        return;
-    }
-    if (!dtr && !rts) {
-        s_io0_low = false;
+}
+
+static void usb_event_cb(tinyusb_event_t *event, void *arg)
+{
+    (void)arg;
+    if (event->id == TINYUSB_EVENT_ATTACHED) {
+        s_lines = (reset_lines_t){0};                   // the host sets the lines anew
     }
 }
 
@@ -88,7 +89,7 @@ static void rx_cb(int itf, cdcacm_event_t *event)
 void usb_link_init(void)
 {
     s_reader = xTaskGetCurrentTaskHandle();
-    const tinyusb_config_t tcfg = TINYUSB_DEFAULT_CONFIG();   // descriptors from sdkconfig (VID/PID/strings)
+    const tinyusb_config_t tcfg = TINYUSB_DEFAULT_CONFIG(usb_event_cb);   // descriptors from sdkconfig (VID/PID/strings)
     ESP_ERROR_CHECK(tinyusb_driver_install(&tcfg));
     const tinyusb_config_cdcacm_t acm = {
         .cdc_port = ITF,

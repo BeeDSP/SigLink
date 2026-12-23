@@ -203,6 +203,9 @@ function Invoke-Link([System.IO.Ports.SerialPort]$sp, [byte]$cmd, [byte[]]$paylo
 }
 
 function Open-Bridge([string]$name) {
+    # Windows leaves RTS on after plug-in, and SerialPort.Open() drops DTR and RTS one after the
+    # other: S2 firmware up to 1.4 takes that as a reset and reboots (docs/05). Clear both first.
+    if ($Chip -eq 'esp32s2') { cmd.exe /c "mode ${name}: dtr=off rts=off >nul 2>&1" }
     $sp = New-Object System.IO.Ports.SerialPort $name, 115200
     $sp.DtrEnable = $false      # keep DTR/RTS low: toggling them resets the board (docs/02 sec 1)
     $sp.RtsEnable = $false
@@ -299,12 +302,17 @@ function Test-Wiring([string]$name) {
     }
 }
 
-function Assert-PortFree([string]$name) {
-    try { $sp = Open-Bridge $name; $sp.Close() }
+# -WarnOnly: a port that is not busy but cannot be opened gives a warning and $false.
+function Assert-PortFree([string]$name, [switch]$WarnOnly) {
+    try { $sp = Open-Bridge $name; $sp.Close(); return $true }
     catch [System.UnauthorizedAccessException] {
         Fail "$name is in use by another program (SigmaStudio, a serial monitor, Arduino IDE...). Close it and run again."
     }
-    catch { Fail "Cannot open $name`: $($_.Exception.Message)" }
+    catch {
+        if (-not $WarnOnly) { Fail "Cannot open $name`: $($_.Exception.Message)" }
+        Warn "Cannot open $name`: $($_.Exception.Message)"
+        return $false
+    }
 }
 
 # $true = flash it, $false = already up to date (and the user does not want to re-flash)
@@ -346,7 +354,7 @@ function Wait-AnyBridge([string]$preferred, [int]$seconds) {
 function Install-FirmwareC3 {
     $name = Select-Port
     Say "   board: $name"
-    Assert-PortFree $name
+    Assert-PortFree $name | Out-Null
     if (-not (Confirm-Flash $name)) { Test-Wiring $name; return }
 
     Say '   flashing (about 15 s)...'
@@ -407,12 +415,14 @@ function Install-FirmwareS2 {
 
     if ($name) {
         Say "   board: $name"
-        Assert-PortFree $name
-        if (-not (Confirm-Flash $name)) { Test-Wiring $name; return }
-        Say '   switching the board to download mode...'
-        Request-S2Download $name
-        $rom = Wait-S2Rom 10
-        if (-not $rom) { Warn 'the board did not switch to download mode by itself' }
+        # A port that cannot be opened is not fatal here: the download mode by hand (below) still works.
+        if (Assert-PortFree $name -WarnOnly) {
+            if (-not (Confirm-Flash $name)) { Test-Wiring $name; return }
+            Say '   switching the board to download mode...'
+            Request-S2Download $name
+            $rom = Wait-S2Rom 10
+            if (-not $rom) { Warn 'the board did not switch to download mode by itself' }
+        }
     } elseif ($rom) {
         Say "   ESP32-S2 already in download mode on $rom"
     } else {

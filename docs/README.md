@@ -47,7 +47,7 @@ Expected result: **Link-Compile-Download**, live tuning (sliders, safeload) and 
 | [02-link-protocol.md](02-link-protocol.md) | USB framing, commands, error codes, timeouts, resync, device detection, test vectors | Both plugin and firmware |
 | [03-adau1701-i2c.md](03-adau1701-i2c.md) | I2C transactions, the parts of the ADAU1701 memory map that matter, safeload / readback / download sequences, firmware requirements | Firmware author (C3) + plugin (sequences) |
 | [04-wine.md](04-wine.md) | Running SigmaStudio + SigLink under Wine (Linux/macOS): Wine detection in the plugin, building on Linux, COM port mapping, test checklist | Plugin author + testers |
-| [05-s2-windows-open-failure.md](05-s2-windows-open-failure.md) | Open issue: ESP32-S2 bridge port fails to open on Windows ("device not functioning"); hypothesis, evidence to collect, download mode without buttons | Firmware author + setup script |
+| [05-s2-windows-open-failure.md](05-s2-windows-open-failure.md) | ESP32-S2 rebooted when Windows opened its port ("device not functioning"): cause, fix in 0.5.2, download mode without buttons | Firmware author + setup script |
 
 ## 3. Approaches considered and the choice
 

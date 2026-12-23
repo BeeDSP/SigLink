@@ -10,7 +10,7 @@
 | VID:PID | `303A:1001` (Espressif's, **fixed**, cannot be changed on the C3). Any C3/S3/C6 in USB-Serial-JTAG mode has the same ID, so it **must** be confirmed with HELLO (§7). The S2 firmware **uses the same VID:PID on purpose** (product string `SigLink ESP32-S2`, bcdDevice `0x0200`, serial = MAC), so one plugin finds both boards. The S2's ROM download mode is a different device, `303A:0002` (another COM port). |
 | Windows | Appears as `COMx` (built-in usbser driver, no driver install needed) |
 | Baud rate | Ignored (virtual). The plugin sets 115200 for form's sake. |
-| DTR / RTS | **Hold them still: DTR = false, RTS = false, set BEFORE `Open()`.** The C3's USB-Serial-JTAG treats DTR/RTS patterns as reset / download-mode requests. Toggling them can reset the chip. The S2 firmware emulates the same behaviour: RTS=1 with DTR=0 holds it "in reset", leaving that state restarts it, into the ROM download mode if DTR=1 was seen before (esptool's sequences). |
+| DTR / RTS | **Hold them still: DTR = false, RTS = false, set BEFORE `Open()`.** The C3's USB-Serial-JTAG treats DTR/RTS patterns as reset / download-mode requests. Toggling them can reset the chip. The S2 firmware emulates the same behaviour: RTS=1 with DTR=0 holds it "in reset", leaving that state restarts it, into the ROM download mode if DTR=1 was seen before (esptool's sequences). Since fw 1.5 the S2 counts it as a reset only if RTS=1/DTR=0 is held 50-500 ms (docs/05). |
 | Byte order | Every multi-byte field = **big-endian** |
 
 ## 2. Frame

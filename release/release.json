@@ -1,5 +1,5 @@
 {
-  "release": "0.5.1",
+  "release": "0.5.2",
   "sigmaStudioVersion": "4.7",
   "boards": [
     "esp32c3",
