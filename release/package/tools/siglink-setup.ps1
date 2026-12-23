@@ -385,7 +385,9 @@ function Request-S2Download([string]$name) {
         $sp.DtrEnable = $true;  Start-Sleep -Milliseconds 100                              # IO0 "low"
         $sp.RtsEnable = $true;  $sp.DtrEnable = $true;  Start-Sleep -Milliseconds 100      # (1,1)
         $sp.DtrEnable = $false; Start-Sleep -Milliseconds 100                              # reset held
-        $sp.RtsEnable = $false; $sp.DtrEnable = $false                                     # released: restart
+        # Released: the board leaves USB at once, so these calls can fail because the port is
+        # already gone. That is the expected result, not an error; Wait-S2Rom tells if it worked.
+        try { $sp.RtsEnable = $false; $sp.DtrEnable = $false } catch { }
     } finally {
         try { $sp.Close() } catch { }
     }
@@ -399,6 +401,14 @@ function Wait-S2Rom([int]$seconds) {
         Start-Sleep -Milliseconds 300
     }
     return $null
+}
+
+function Show-S2ManualSteps {
+    Say '   Put the S2 Mini in download mode by hand:' 'White'
+    Say '     1. hold the button marked 0' 'White'
+    Say '     2. press and release the button marked RST (keep holding 0)' 'White'
+    Say '     3. release 0' 'White'
+    Say '   (Normal for a new board, and once for a board with firmware 1.5 or older.)'
 }
 
 function Install-FirmwareS2 {
@@ -419,8 +429,10 @@ function Install-FirmwareS2 {
         if (Assert-PortFree $name -WarnOnly) {
             if (-not (Confirm-Flash $name)) { Test-Wiring $name; return }
             Say '   switching the board to download mode...'
-            Request-S2Download $name
-            $rom = Wait-S2Rom 10
+            try { Request-S2Download $name }
+            catch { Warn "$name`: $($_.Exception.Message)" }
+            Say '   waiting for the download mode port (up to 20 s)...'
+            $rom = Wait-S2Rom 20      # a new COM port; Windows may set up its driver the first time
             if (-not $rom) { Warn 'the board did not switch to download mode by itself' }
         }
     } elseif ($rom) {
@@ -431,16 +443,16 @@ function Install-FirmwareS2 {
 
     if (-not $rom) {
         Say ''
-        Say '   Put the S2 Mini in download mode by hand:' 'White'
-        Say '     1. hold the button marked 0' 'White'
-        Say '     2. press and release the button marked RST' 'White'
-        Say '     3. release 0' 'White'
-        Say '   Waiting up to 60 s for it (Ctrl+C to quit)...'
-        $rom = Wait-S2Rom 60
-        if (-not $rom) {
-            Fail ("No ESP32-S2 in download mode (USB VID 303A / PID 0002).`n" +
-                  "   - Use a USB DATA cable, plugged straight into the S2 Mini's USB-C.`n" +
-                  "   - Device Manager > Ports (COM & LPT) shows a new COM port while the board is in download mode.")
+        Show-S2ManualSteps
+        while (-not $rom) {
+            Say '   Waiting up to 60 s for it (Ctrl+C to quit)...'
+            $rom = Wait-S2Rom 60
+            if ($rom) { break }
+            Warn 'no ESP32-S2 in download mode yet (USB VID 303A / PID 0002)'
+            Say "   - Use a USB DATA cable, plugged straight into the S2 Mini's USB-C."
+            Say '   - Repeat the three button steps above: keep 0 held down while you press RST.'
+            $a = Read-Host '   Press Enter to wait again (or type Q to quit)'
+            if ($a -match '^[qQ]') { Fail 'No ESP32-S2 in download mode.' }
         }
     }
     Ok "download mode on $rom"
@@ -484,6 +496,7 @@ function Install-Firmware {
 
 # --- main ------------------------------------------------------------------------
 
+$flashing = $false
 try {
     Write-Host ''
     Write-Host ("SigLink {0}  (plugin {1}, firmware {2})" -f $Manifest.release, $Manifest.pluginVersion, $Manifest.firmwareVersion) -ForegroundColor White
@@ -495,7 +508,7 @@ try {
         Uninstall-Plugin
     } else {
         if (-not $FirmwareOnly) { Install-Plugin }
-        if (-not $PluginOnly) { Install-Firmware }
+        if (-not $PluginOnly) { $flashing = $true; Install-Firmware; $flashing = $false }
         Write-Host ''
         Say 'Done. Next: follow the guide from "Add ADAU1701 and SigLink": https://siglink.pages.dev/en/guide/sigmastudio/' 'White'
         Say 'In SigmaStudio: Hardware Configuration > Tree ToolBox > Communication Channels >' 'White'
@@ -505,5 +518,11 @@ try {
 } catch {
     Write-Host ''
     Say "FAILED: $($_.Exception.Message)" 'Red'
+    if ($flashing -and $Chip -eq 'esp32s2') {
+        Write-Host ''
+        Say 'If flashing the board failed:' 'White'
+        Show-S2ManualSteps
+        Say '     4. run install.bat again right away' 'White'
+    }
     exit 1
 }

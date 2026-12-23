@@ -25,7 +25,7 @@ import InstallConsole from '../../../components/InstallConsole.astro';
 <InstallConsole chip="esp32s2" />
 
 - **Lần nạp đầu tiên** (S2 Mini mới mua, hoặc đang chạy firmware khác): bộ cài hiện `Put the S2 Mini in download mode by hand` như hình trên. Giữ nút **0**, bấm rồi thả nút **RST**, sau đó thả nút **0**. Windows hiện thêm một cổng COM mới (chế độ nạp, như `COM7` ở hình trên), bộ cài tự tìm thấy và nạp tiếp. Bạn có 60 giây để bấm.
-- **Các lần sau** (board đã có SigLink): bộ cài tự chuyển board sang chế độ nạp, không cần bấm nút.
+- **Các lần sau** (board đã có SigLink): bộ cài thử tự chuyển board sang chế độ nạp. Nếu hiện `Put the S2 Mini in download mode by hand`, bấm nút như trên; board đang chạy firmware 1.5 trở xuống thường phải làm bước này.
 - Sau khi nạp, nếu bộ cài hiện `Press the RST button on the S2 Mini once`, bấm nút **RST** một lần (hoặc rút cáp ra cắm lại).
 - Ở chế độ nạp và khi chạy SigLink, board dùng hai cổng COM khác nhau. Đó là chuyện bình thường.
 

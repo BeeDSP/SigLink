@@ -1,7 +1,8 @@
 # ESP32-S2 on Windows: "Cannot open COMx … device not functioning"
 
-Status: **cause confirmed, fixed in SigLink 0.5.2** (firmware 1.5, plugin 0.4.2; 2026-12-23).
-Reported 2026-12-22. The fix is covered by host tests only: **not run on an S2 or on Windows yet**.
+Status: **port open fixed in SigLink 0.5.2** (firmware 1.5, plugin 0.4.2; 2026-12-23), reported
+2026-12-22. With 0.5.2 a user's PC opens the port. Switching to download mode without the buttons
+still failed there; 0.5.3 (firmware 1.6) should fix that, **not tested on an S2 yet**.
 
 ## Cause (confirmed on Windows 10 22H2 with an S2 Mini, fw 1.4)
 
@@ -31,6 +32,20 @@ The USB control transfers were not captured.
 - **`siglink-setup.ps1`**: the same for the S2 through `mode COMx: dtr=off rts=off`, so a board on
   fw 1.4 can be updated without the buttons. A bridge port that still cannot be opened (and is not
   busy) now gives a warning and goes on to the "hold 0, press RST" path.
+
+**0.5.3 (setup script only).** With 0.5.2 a user's board still needed the buttons: `install.bat`
+stopped with `FAILED: Exception setting "RtsEnable": "A device attached to the system is not
+functioning."`. That is `Request-S2Download`: the port had opened (0.5.2 got past the original
+bug), the board detaches as soon as RTS is released, the call that released it throws, and the
+script stopped before `Wait-S2Rom`. The script now ignores errors at that point and waits up to
+20 s for the 303A:0002 port.
+
+**Firmware 1.6 (also 0.5.3).** With that script the board was on USB neither as 303A:1001 nor as
+303A:0002 and still needed the buttons. Likely cause: `reboot_task` set FORCE_DOWNLOAD_BOOT and
+called `esp_restart()`, which on the S2 resets the CPU but not the USB peripheral
+(`esp_system_reset_modules_on_exit`), so the ROM does not enumerate. arduino-esp32 resets the USB
+module at this point; the firmware now does the same. A board on fw 1.5 or older needs the
+buttons one last time to get 1.6. Not confirmed on hardware yet.
 
 To check on Windows with an S2: the block connects right after plug-in; unplug/replug reconnects;
 `install.bat -FirmwareOnly -Force` flashes a running board without buttons (from fw 1.4 and from

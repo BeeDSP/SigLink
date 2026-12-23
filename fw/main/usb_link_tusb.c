@@ -20,11 +20,14 @@
 
 #include <stdbool.h>
 
+#include "device/dcd.h"
 #include "esp_log.h"
+#include "esp_private/periph_ctrl.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "hal/usb_wrap_ll.h"
 #include "reset_lines.h"
 #include "soc/rtc_cntl_reg.h"
 #include "tinyusb.h"
@@ -50,6 +53,12 @@ static void reboot_task(void *arg)
     tud_disconnect();
     vTaskDelay(pdMS_TO_TICKS(REBOOT_DETACH_MS));
     if (download) {
+        // esp_restart() resets the CPU but not the USB peripheral, and the ROM then does not show
+        // up on USB. Reset it here, as arduino-esp32 does (usb_persist_shutdown_handler).
+        dcd_int_disable(0);
+        PERIPH_RCC_ATOMIC() {
+            usb_wrap_ll_reset_register();
+        }
         REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);   // esptool clears it after flashing
     }
     esp_restart();

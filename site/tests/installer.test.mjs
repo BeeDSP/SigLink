@@ -8,7 +8,8 @@ const ps1 = readFileSync(
   fileURLToPath(new URL('../../release/package/tools/siglink-setup.ps1', import.meta.url)), 'utf8');
 
 // The last "Say '...' 'White'" lines of a successful run (the block after Install-Firmware).
-const block = ps1.slice(ps1.indexOf('if (-not $PluginOnly) { Install-Firmware }'));
+const from = ps1.indexOf('if (-not $PluginOnly) {');
+const block = ps1.slice(from, ps1.indexOf('} catch {', from));
 const said = [...block.matchAll(/^\s*Say '(.*)' 'White'\s*$/gm)].map((m) => m[1].replace(/''/g, "'"));
 
 test('installer: the final message has three lines', () => {
